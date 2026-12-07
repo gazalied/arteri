@@ -8,7 +8,7 @@ const shared=(a,b)=>a.some(r=>b.includes(r));
 
 // A visual station never combines GTFS IDs or adds a transfer. Every mark
 // retains the route and original platform, even if its name is drawn once.
-export function stationInk(marks,plan,k,gap){
+export function stationInk(marks,plan,k,gap,boardingContact=()=>true){
   const byId=new Map(),labels=[],bars=[],pairs=[],taken=new Set(),platforms=new Map();
   const ground=n=>n.ground??n.pos;
   const lanes=m=>m.port?.arms??[];
@@ -49,6 +49,7 @@ export function stationInk(marks,plan,k,gap){
       const delta=center-dot(m.p,axis);
       if(Math.abs(delta)>limit)continue;
       const p=[m.p[0]+axis[0]*delta,m.p[1]+axis[1]*delta];
+      if(!boardingContact(m.route,p))continue;
       const twin=points.find(t=>dist(t.p,p)<1.55);
       platforms.set(m,{role:'bar',p,ids:item.ids,caption:item.name,duplicate:!!twin});
       if(!twin)points.push({p,m});
@@ -58,7 +59,8 @@ export function stationInk(marks,plan,k,gap){
       continue;
     }
     const ends=[points[0].p,points.at(-1).p];
-    const bar={points:ends,ids:item.ids,id:item.id,caption:item.name,kind:'station'};
+    const bar={points:ends,boarding:points.map(({p})=>p),routes:new Set(marks.map(m=>m.route)),
+      ids:item.ids,id:item.id,caption:item.name,kind:'station'};
     bars.push(bar);
     item.p=mean(ends);anchors.push({item,ends,group,axis,ground:mean(group.map(r=>r.ground)),
       hub:group.some(r=>r.n.verified||r.list.some(m=>m.main))});
@@ -102,7 +104,7 @@ export function stationInk(marks,plan,k,gap){
       const delta=aim-dot(m.p,axis);
       const p=facing&&Math.abs(dot(m.axis,axis))>.9&&Math.abs(delta)<Math.min(32,k*.48)?
         [m.p[0]+axis[0]*delta,m.p[1]+axis[1]*delta]:m.p;
-      platforms.set(m,{role:'opposite',p});
+      platforms.set(m,{role:'opposite',p:boardingContact(m.route,p)?p:m.p});
     }
     for(let i=bars.length-1;i>=0;i--)if(bars[i].ids.length===1&&[a.n.id,b.n.id].includes(bars[i].id))bars.splice(i,1);
     pairs.push(group);

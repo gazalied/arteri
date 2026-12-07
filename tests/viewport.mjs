@@ -57,3 +57,12 @@ const dragged=boundDiagramCamera({k:5,x:50000,y:50000},extent,1000,800,fit);
 assert.ok(dragged.x+extent[0]*dragged.k<=936&&dragged.y+extent[1]*dragged.k<=736,
   'Even when panned far away, the network must remain in reach');
 console.log('Viewport: ground scale, shared center, selected stop, antimeridian, fallback and overview framing verified.');
+
+const closeup=testDiagram(ref);
+closeup.layout.laneDetail=true;
+closeup.cam={k:31,x:500,y:400};
+closeup.keepOnMap=()=>{};
+const cursor=[233,185],detailAnchor=cursor.map((v,i)=>(v-(i?closeup.cam.y:closeup.cam.x))/closeup.cam.k);
+closeup.zoom(2,...cursor);
+near(closeup.cam.k,62);
+same(closeup.toScreen(detailAnchor),cursor);

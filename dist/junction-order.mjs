@@ -29,10 +29,12 @@ export function orderJunctionLanes(rows,nodes,pairs,movements){
   }
   const costs=new Map([...junctions.keys()].map(node=>[node,count(node)]));
   const before=[...costs.values()].reduce((a,b)=>a+b,0);
-  for(let pass=0;pass<2;pass++){
+  for(let pass=0;pass<5;pass++){
     const checked=new Set();
     let improved=false;
-    for(const [i,row] of rows.entries()){
+    const priority=rows.map((row,i)=>({row,i,density:row.n.reduce((sum,node)=>sum+(costs.get(node)||0),0)}))
+      .filter(item=>item.density).sort((a,b)=>b.density-a.density||a.i-b.i);
+    for(const {row,i} of priority){
       if(!row.n.some(node=>costs.get(node)))continue;
       const groups=row.groups.filter(ids=>ids.length===1&&row.fixed.has(ids[0]));
       for(const [j,[a]] of groups.entries())for(let k=0;k<j;k++){

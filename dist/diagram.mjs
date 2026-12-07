@@ -1,6 +1,6 @@
 import {routeColor} from './feed.mjs';
-import {lanePlan,lanePoints,localMarks,boardingTriangle,boardingTracks,boardingTrackPoints} from './lane-ink.mjs';
-import {corridorMovements} from './corridor-slots.mjs';
+import {lanePlan,lanePoints,localMarks,boardingTriangle,boardingTracks,boardingTrackPoints,laneReach} from './lane-ink.mjs';
+import {corridorMovements,serviceDrawing} from './corridor-slots.mjs';
 import {placeLocalNames,segmentDistance,stationInk} from './stop-presentation.mjs';
 import {boundDiagramCamera,captureDiagram,placeDiagram,onScreen} from './viewport.mjs';
 
@@ -21,7 +21,7 @@ function fitBounds(bounds,w,h,padding=58){
   return {k,x:w/2-(x+r)*k/2,y:h/2-(y+b)*k/2};
 }
 const boundsCache=new WeakMap();
-const stationIndex=new WeakMap();
+const stationIndex=new WeakMap(),boardingIndex=new WeakMap();
 const inRegionalView=(layout,opt,ratio)=>!!(layout.completeNetwork||layout.overview)&&!opt.all&&ratio<2.55;
 function lattice(layout,cam,w,h){
   if(!layout.grid?.step)return null;
@@ -71,28 +71,40 @@ export function inkScene(layout,opt,w,h,cam,measure){
   const district=!!(layout.completeNetwork||layout.overview)&&!overview&&(ratio<6.4||cam.k<22)&&!opt.all;
   const level=overview?'Network':district?'Area':'Local';
   const locality=!!layout.laneDetail&&mode==='detailed'&&!overview&&!district&&!opt.all;
-  const plan=layout.laneDetail&&!opt.all?lanePlan(layout,mode,locality):null;
+  const drawing=locality?serviceDrawing(layout):layout;
+  const plan=layout.laneDetail&&!opt.all?lanePlan(drawing,mode,locality):null;
   // FDTJ-style local linework: one pen for each service, with a fixed
   // proportion of paper between parallel services. Keep overview density.
-  const paperScale=clamp(cam.k/36,.8,1.55);
+  const paperScale=clamp(cam.k/36,.8,1);
   const localStroke=4.11*paperScale;
   const separator=locality?1.56*paperScale:1.6;
   const gap=locality?localStroke+separator:mode==='detailed'?(overview?1.45:district?3.3:clamp(cam.k*.2,4.5,7.2)):clamp(cam.k*.20,3.2,7.2);
-  const tracks=plan&&locality?boardingTracks(layout):null;
+  const tracks=plan&&locality?boardingTracks(drawing):null;
   const grid=opt.grid&&!opt.all?lattice(layout,cam,w,h):null;
-  const roads=layout.corridors,pattern=opt.pattern,callIds=new Set(pattern||[]);
+  const roads=drawing.corridors,pattern=opt.pattern,callIds=new Set(pattern||[]);
   const attention=!!opt.attention||!!focus||stop!=null,gray=contextInk(dark);
   const emphasis=new Set(opt.attention?.routes??(focus?[focus]:layout.stops[stop]?.routes??[]));
   const brightStops=opt.attention?new Set(opt.attention.stops):stop!=null?new Set([stop]):pattern?callIds:null;
   const calls=pattern?.map(id=>layout.stops[id]).filter(Boolean).map(s=>xform(s.stations?.find(p=>p.routes.includes(focus))?.pos??s.pos));
   const directionCandidates=[];
   const view=[(-26-cam.x)/cam.k,(-26-cam.y)/cam.k,(w+26-cam.x)/cam.k,(h+26-cam.y)/cam.k];
-  const lines=[],stops=[],texts=[],badges=[],badgeCandidates=[],seenRoutes=new Set(),endpoints=new Map(),activeInk=new Map();
-  const joinsFor=attention?opt.journeys:locality?corridorMovements(layout).journeys:null;
+  const lines=[],stops=[],texts=[],badges=[],badgeCandidates=[],seenRoutes=new Set(),endpoints=new Map(),activeInk=new Map(),networkInk=new Map();
+  const journeys=locality?corridorMovements(drawing).journeys:null;
+  const joinsFor=attention?opt.journeys:journeys;
+  let boarding=boardingIndex.get(layout);
+  if(locality&&!boarding){
+    boarding=new Set(layout.stops.flatMap(stop=>(stop.stations||[]).map(mark=>mark.node)));
+    boardingIndex.set(layout,boarding);
+  }
   const tint=id=>routeColor(routes.get(id)?.diagramColor,dark);
   for(const [segment,c] of roads.entries()){
     let ext=boundsCache.get(c);if(!ext){ext=bbox(c.points);boundsCache.set(c,ext);}
-    if(!boxIntersects(ext,view))continue;
+    if(!boxIntersects(ext,view)){
+      if(!locality)continue;
+      // A lane near the edge can be on-screen while its centerline is outside.
+      const r=(laneReach(plan,segment,gap,tracks)+localStroke)/cam.k;
+      if(!boxIntersects(ext,view.map((v,i)=>v+(i<2?-r:r))))continue;
+    }
     const active=c.routes.filter(visible);if(!active.length)continue;
     const allowed=focus?inPattern(c,segment,opt):servesSelection(c,segment,opt);
     const inFocus=id=>allowed&&emphasis.has(id)&&(!opt.stopSegments||opt.stopSegments.get(segment)?.has(id));
@@ -136,6 +148,10 @@ export function inkScene(layout,opt,w,h,cam,measure){
       const line={segment,points,color,width,alpha:muted?contextOpacity.line:1,route:asRoute(members,focus),routes:members,
         top:lit?2:0,side:signed,bend:c.rampTurn?Math.min(49,14+cam.k*.47):locality?Math.min(33,16*paperScale):12,estimate:isEstimate,casing:!muted&&(strokes.length===1||ratio>2),nodeA:c.a,nodeB:c.b};
       lines.push(line);
+      if(locality&&journeys?.length){
+        let row=networkInk.get(segment);if(!row)networkInk.set(segment,row=[]);
+        row.push({line,serving:members});
+      }
       if(plan&&(!attention||lit)&&joinsFor?.length){
         let row=activeInk.get(segment);if(!row)activeInk.set(segment,row=[]);
         row.push({line,serving:attention?members.filter(inFocus):members});
@@ -221,10 +237,12 @@ export function inkScene(layout,opt,w,h,cam,measure){
     }
   }
   stops.reverse();
-  const local=locality&&plan?stationInk(stops,plan,cam.k,gap):null;
-  const bars=local?.bars.filter(bar=>bar.kind!=='nearby')??[];
-  if(local)for(const [m,visual] of local.platforms)m.visual=visual;
+  if(networkInk.size)reserveTransitionSpace(networkInk,journeys,boarding,gap);
   const joins=activeInk.size?joinJourneys(activeInk,joinsFor,locality?gap:0):[];
+  const drawn=[...lines,...joins];
+  const local=locality&&plan?stationInk(stops,plan,cam.k,gap,boardingContact(drawn)):null;
+  const bars=local?platformBars(local.bars,drawn):[];
+  if(local)for(const [m,visual] of local.platforms)m.visual=visual;
   if(labels||stop!==null){
     const spatial=new Map(),cell=48;
     const visit=(rect,fn)=>{
@@ -234,7 +252,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
     const push=rect=>visit(rect,k=>{if(!spatial.has(k))spatial.set(k,[]);spatial.get(k).push(rect);return false;});
     const hit=rect=>visit(rect,k=>spatial.get(k)?.some(b=>boxIntersects(b,rect)));
     const inkCells=new Map();
-    if(local)for(const line of [...lines,...joins]){
+    if(local)for(const line of drawn){
       if(line.alpha<.5)continue;
       for(let i=1;i<line.points.length;i++){
         const a=line.points[i-1],b=line.points[i],pad=line.width/2+2;
@@ -286,18 +304,62 @@ export function inkScene(layout,opt,w,h,cam,measure){
       if(dx<-.01||Math.abs(dx)<.01&&dy<0){dx=-dx;dy=-dy;}
       const r=Math.atan2(dy,dx),rw=Math.abs(dx)*(total/2+4)+Math.abs(dy)*8,rh=Math.abs(dy)*(total/2+4)+Math.abs(dx)*8;
       const offset=Math.min(c.room,61);
-      for(const o of [offset,-offset,offset+13,-offset-13]){
-        const x=c.p[0]+dy*o,y=c.p[1]-dx*o;
+      const space=Math.max(0,(c.len-total-12)*.38);
+      const slides=local&&space>12?[0,-space,space]:[0];
+      place:for(const shift of slides)for(const o of [offset,-offset,offset+13,-offset-13]){
+        const x=c.p[0]+dy*o+dx*shift,y=c.p[1]-dx*o+dy*shift;
         const b=[x-rw,y-rh,x+rw,y+rh];
         if(b[0]<8||b[2]>w-8||b[1]<20||b[3]>h-18||hit(b)||local&&inkHit(b))continue;
         let from=-total/2;
         const tags=parts.map(p=>{const label={...p,from};from+=p.width+gutter;return label;});
-        push(b);named.add(signature);badges.push({...c,box:b,x,y,r,dx,dy,size,tags});break;
+        push(b);named.add(signature);badges.push({...c,box:b,x,y,r,dx,dy,size,tags});break place;
       }
     }
   }
   const arrows=pickArrows(directionCandidates,calls,stops,texts,badges,tint(focus),w,h);
   return {T,separator,lines,joins,stops,bars,texts,badges,arrows,grid,mode,level,overview,district,locality,displayed:seenRoutes.size};
+}
+function boardingContact(lines){
+  const supporting=new Map();
+  for(const line of lines){
+    if(line.alpha<.5)continue;
+    for(const route of line.routes){
+      let parts=supporting.get(route);if(!parts)supporting.set(route,parts=[]);
+      parts.push(line.points);
+    }
+  }
+  return (route,point)=>(supporting.get(route)||[]).some(path=>path.some((b,i)=>
+    i>0&&segmentDistance(point,path[i-1],b)<1.8));
+}
+// A platform bar links actual boarding marks. Leave a gap wherever an
+// unrelated through route would otherwise look like it serves that platform.
+function platformBars(bars,lines){
+  const ink=lines.filter(line=>line.alpha>.5).map(line=>({line,bounds:bbox(line.points)}));
+  return bars.filter(bar=>bar.kind==='station').flatMap(bar=>{
+    const active=ink.filter(({line,bounds})=>boxIntersects(bounds,bbox(bar.points))&&
+      !line.routes.some(route=>bar.routes.has(route)));
+    if(!active.length)return [bar];
+    const parts=[];
+    let start=bar.boarding[0];
+    for(let j=1;j<bar.boarding.length;j++){
+      const a=bar.boarding[j-1],b=bar.boarding[j],dx=b[0]-a[0],dy=b[1]-a[1];
+      const blocked=active.some(({line,bounds})=>boxIntersects(bounds,bbox([a,b]))&&
+        line.points.some((d,i)=>{
+          if(!i)return false;
+          const c=line.points[i-1],ux=d[0]-c[0],uy=d[1]-c[1];
+          const den=dx*uy-dy*ux;
+          if(Math.abs(den)<1e-7)return false;
+          const px=c[0]-a[0],py=c[1]-a[1],t=(px*uy-py*ux)/den,s=(px*dy-py*dx)/den;
+          return t>.06&&t<.94&&s>=0&&s<=1;
+        }));
+      if(!blocked)continue;
+      if(start!==a)parts.push({...bar,points:[start,a]});
+      start=b;
+    }
+    const end=bar.boarding.at(-1);
+    if(start!==end)parts.push({...bar,points:[start,end]});
+    return parts;
+  });
 }
 function segmentHitsBox(a,b,box,pad){
   let from=0,to=1;
@@ -329,8 +391,7 @@ function junctionTurn(from,to,inward,outward,gap){
   return points;
 }
 // Only consecutive arcs from a supported trip can make a lane transition.
-function joinJourneys(ink,journeys,gap){
-  const out=[],seen=new Set();
+function tripStrokes(ink,journeys,visit){
   const stroke=(r,k)=>{
     const row=ink.get(Math.abs(k)-1),sign=Math.sign(k);
     return row?.find(x=>x.line.side===sign&&x.serving.includes(r))?.line??
@@ -343,23 +404,61 @@ function joinJourneys(ink,journeys,gap){
       const a=arcs[i-1],b=arcs[i],next=stroke(route,b),prev=inLine;
       inLine=next;
       if(!prev||!next||(a>0?prev.nodeB:prev.nodeA)!==(b>0?next.nodeA:next.nodeB))continue;
-      const from=a>0?prev.points.at(-1):prev.points[0],to=b>0?next.points[0]:next.points.at(-1);
+      visit(prev,next,a>0,b<0,route);
+    }
+  }
+}
+const endOf=(line,end)=>end?line.points.at(-1):line.points[0];
+const insideEnd=(line,end)=>end?line.points.at(-2):line.points[1];
+
+// A lateral shift between parallel through lanes needs longitudinal room.
+// Reserve it only at crossings without boarding and inside the existing arms.
+function reserveTransitionSpace(ink,journeys,boarding,gap){
+  const reserved=new Map();
+  const add=(line,end,amount)=>{
+    let limits=reserved.get(line);if(!limits)reserved.set(line,limits=[0,0]);
+    limits[Number(end)]=Math.max(limits[Number(end)],amount);
+  };
+  tripStrokes(ink,journeys,(prev,next,arrive,leave)=>{
+    if(prev===next||boarding.has(arrive?prev.nodeB:prev.nodeA))return;
+    const a=endOf(prev,arrive),b=endOf(next,leave),p=insideEnd(prev,arrive),q=insideEnd(next,leave);
+    const ux=a[0]-p[0],uy=a[1]-p[1],vx=q[0]-b[0],vy=q[1]-b[1];
+    const span=Math.hypot(ux,uy),tail=Math.hypot(vx,vy);
+    if(Math.min(span,tail)<gap*.9||(ux*vx+uy*vy)/(span*tail)<.88)return;
+    const dx=b[0]-a[0],dy=b[1]-a[1],lateral=Math.abs(dx*uy-dy*ux)/span,forward=(dx*ux+dy*uy)/span;
+    if(lateral<gap*.35||forward>lateral*.6)return;
+    const room=Math.min(lateral*.72+Math.max(0,-forward)*.5,gap*3);
+    add(prev,arrive,Math.min(room,span*.31));add(next,leave,Math.min(room,tail*.31));
+  });
+  for(const [line,ends] of reserved){
+    const points=line.points.slice();
+    for(const [end,amount] of ends.entries()){
+      if(!amount)continue;
+      const a=endOf(line,end),b=insideEnd(line,end),d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+      points[end?points.length-1:0]=a.map((v,i)=>v+(b[i]-v)*amount/d);
+    }
+    line.points=points;
+  }
+}
+function joinJourneys(ink,journeys,gap){
+  const out=[],seen=new Set();
+  tripStrokes(ink,journeys,(prev,next,arrive,leave,route)=>{
+      const from=endOf(prev,arrive),to=endOf(next,leave);
       const d=Math.hypot(from[0]-to[0],from[1]-to[1]);
       // Both arcs meet at a verified path node. A wider detailed stack can
       // place the curb and central port more than five slots apart.
-      if(d<.3)continue;
+      if(d<.3)return;
       const key=[route,...[from,to].map(p=>p.map(x=>x.toFixed(1)).join(':')).sort()].join('|');
-      if(seen.has(key))continue;seen.add(key);
+      if(seen.has(key))return;seen.add(key);
       const style={...next,width:Math.min(prev.width,next.width),routes:[route],estimate:prev.estimate||next.estimate};
-      const points=junctionTurn(from,to,a>0?prev.points.at(-2):prev.points[1],b>0?next.points[1]:next.points.at(-2),gap);
+      const points=junctionTurn(from,to,insideEnd(prev,arrive),insideEnd(next,leave),gap);
       if(prev.color===next.color)out.push({...style,points});
       else{
         if(points.length===2)points.splice(1,0,from.map((v,i)=>(v+to[i])/2));
         const mid=Math.floor(points.length/2);
         out.push({...style,color:prev.color,points:points.slice(0,mid+1)},{...style,points:points.slice(mid)});
       }
-    }
-  }
+  });
   return out;
 }
 // Use the visible part of a segment, so a long line remains labelled and
@@ -405,12 +504,22 @@ function pickArrows(candidates,calls,stops,texts,badges,color,w,h){
   return chosen;
 }
 function bends(ps,radius=12){
+  const lengths=ps.slice(1).map((b,i)=>Math.hypot(b[0]-ps[i][0],b[1]-ps[i][1]));
+  const fraction=radius>12?.56:.38;
+  const wanted=ps.map((p,i)=>{
+    if(!i||i===ps.length-1)return 0;
+    const a=ps[i-1],b=ps[i+1],m=lengths[i-1],n=lengths[i];
+    const size=Math.min(radius,m*fraction,n*fraction);
+    const turn=Math.abs((p[0]-a[0])*(b[1]-p[1])-(p[1]-a[1])*(b[0]-p[0]));
+    return size>=1&&turn>=m*n*.11?size:0;
+  });
+  // Two corners on the same short segment must leave room for one another.
+  const room=lengths.map((length,i)=>Math.min(1,length*.94/(wanted[i]+wanted[i+1]||1)));
   const out=[];
   for(let i=1;i<ps.length-1;i++){
-    const a=ps[i-1],p=ps[i],b=ps[i+1],m=Math.hypot(a[0]-p[0],a[1]-p[1]),n=Math.hypot(b[0]-p[0],b[1]-p[1]);
-    const fraction=radius>12?.56:.38,r=Math.min(radius,m*fraction,n*fraction);
-    if(r<1||Math.abs((p[0]-a[0])*(b[1]-p[1])-(p[1]-a[1])*(b[0]-p[0]))<m*n*.11){out.push([p]);continue;}
-    out.push([p.map((v,j)=>v+(a[j]-v)*r/m),p,p.map((v,j)=>v+(b[j]-v)*r/n)]);
+    const a=ps[i-1],p=ps[i],b=ps[i+1],r=wanted[i]*Math.min(room[i-1],room[i]);
+    if(r<1){out.push([p]);continue;}
+    out.push([p.map((v,j)=>v+(a[j]-v)*r/lengths[i-1]),p,p.map((v,j)=>v+(b[j]-v)*r/lengths[i])]);
   }
   if(ps.length>1)out.push([ps.at(-1)]);
   return out;
@@ -498,7 +607,9 @@ export class DiagramView {
   }
   zoom(f,x=this.width/2,y=this.height/2){
     if(!this.cam||!this.base)return;
-    const next=clamp(this.cam.k*f,this.opt.all?Math.min(this.cam.k,this.base.k*.35):this.base.k,Math.max(this.cam.k,this.base.k*32,32)),ratio=next/this.cam.k;
+    const maxDetail=this.layout?.laneDetail?112:32;
+    const minimum=this.opt.all?Math.min(this.cam.k,this.base.k*.35):this.base.k;
+    const next=clamp(this.cam.k*f,minimum,Math.max(this.cam.k,this.base.k*32,maxDetail)),ratio=next/this.cam.k;
     this.cam.x=x-(x-this.cam.x)*ratio;this.cam.y=y-(y-this.cam.y)*ratio;this.cam.k=next;this.keepOnMap();this.draw();
   }
   stopPosition(id,k=this.cam?.k){

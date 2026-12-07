@@ -1,4 +1,4 @@
-export const ENGINE = 'arteri-0.0.14';
+export const ENGINE = 'arteri-0.0.16';
 export const MAX_ZIP = 32 * 1024 * 1024;
 const MAX_EXPANDED = 100 * 1024 * 1024;
 const PALETTE = ['#ba432b','#156eaa','#157857','#8149a8','#a96609','#b33062','#087980','#535cc0','#557927','#974b3d','#35648b','#a64c85'];

@@ -9,7 +9,7 @@ import {nearbyStopIndex} from './nearby.mjs';
 
 const $=id=>document.getElementById(id), number=n=>Number(n).toLocaleString('en-GB');
 const duration=ms=>ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(1)+' s';
-const fmt='arteri-map', LEGACY=['arteri-0.1.0','arteri-0.0.2','arteri-0.0.3','arteri-0.0.4','arteri-0.0.5','arteri-0.0.6','arteri-0.0.7','arteri-0.0.8','arteri-0.0.9','arteri-0.0.10','arteri-0.0.11','arteri-0.0.12','arteri-0.0.13'], SVG='http://www.w3.org/2000/svg';
+const fmt='arteri-map', LEGACY=['arteri-0.1.0','arteri-0.0.2','arteri-0.0.3','arteri-0.0.4','arteri-0.0.5','arteri-0.0.6','arteri-0.0.7','arteri-0.0.8','arteri-0.0.9','arteri-0.0.10','arteri-0.0.11','arteri-0.0.12','arteri-0.0.13','arteri-0.0.14','arteri-0.0.15'], SVG='http://www.w3.org/2000/svg';
 const state={id:0,busy:false,list:'routes',mode:'diagram',laneMode:'detailed',grid:false,labels:true,hidden:new Set(),routes:new Map(),stops:new Map(),patterns:new Map(),nodeForStop:new Map(),focus:null,selection:null,layout:null,full:null,feed:null,basemap:null,fallback:false};
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
 function icon(id){const s=document.createElementNS(SVG,'svg'),u=document.createElementNS(SVG,'use');u.setAttribute('href','#i-'+id);s.setAttribute('aria-hidden','true');s.append(u);return s;}

@@ -6,6 +6,7 @@ import {boardingBearings} from './schematic-layout.mjs';
 import {passengerGraph,edgeWriter,indexEdges,remapAnchors} from './passenger-graph.mjs';
 import {gridPath,gridStep,snapNetwork} from './grid-layout.mjs';
 import {spaceJunctionApproaches} from './junction-geometry.mjs';
+import {bundleJunctionApproaches} from './junction-bundles.mjs';
 import {classifyLanes} from './service-lanes.mjs';
 import {patternPaths} from './pattern-paths.mjs';
 import {unifyCarriageways,pruneUnservedEnds} from './carriageways.mjs';
@@ -400,7 +401,8 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   // paths. Endpoints, shared routes and the stop sequence stay identical.
   const passages=mergeApproachArcs(trimParallelLoops(visible,stops));
   const terminalAccess=foldTerminalAccess(passages,stops,feed.patterns,pitch,UNIT,laneOrder);
-  const turns=foldRampTurns(terminalAccess.roads,stops,UNIT),roads=turns.roads;
+  const turns=foldRampTurns(terminalAccess.roads,stops,UNIT);
+  let roads=turns.roads;
   const axisSections=straightenDrawing(roads,stops,pitch/UNIT);
   const stats={stops:stops.length,edges:graph.edges.length,corridors:roads.length,patterns:feed.patterns.filter(p=>selected.has(p.route)).length,
     routes:new Set(roads.flatMap(c=>c.routes)).size,shapedRoutes:new Set(g.filter(o=>o.source).map(o=>o.route)).size,
@@ -413,7 +415,12 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
     vehicleEdgesRemoved:graph.vehicleEdgesRemoved||0,...passenger.stats};
   report({name:'Group services by boarding pattern',percent:93});
   await yielding();
-  const paths=patternPaths(feed.patterns,roads,stops,g,selected,guides);
+  const initialPaths=patternPaths(feed.patterns,roads,stops,g,selected,guides);
+  const modes=new Map(feed.routes.map(route=>[route.id,Number(route.type||3)]));
+  const bundles=bundleJunctionApproaches(roads,stops,initialPaths,laneOrder,id=>modes.get(id)),paths=bundles.paths;
+  roads=bundles.roads;
+  stats.corridors=roads.length;
+  stats.bundledJunctions=bundles.count;
   stats.spacedApproaches=spaceJunctionApproaches(roads,paths,pitch/UNIT,stops);
   const bounds=roads.reduce((b,c)=>box(c.points,b),[Infinity,Infinity,-Infinity,-Infinity]);
   if(!bounds.every(Number.isFinite))throw Error('The selected routes have no usable connections between stops.');

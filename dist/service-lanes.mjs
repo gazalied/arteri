@@ -1,7 +1,6 @@
 // Geometry proves that services share a corridor. Calling at the same
 // boarding points, in the same order, proves that they can share a stroke.
 const same=(a,b)=>a.size===b.size&&[...a].every(x=>b.has(x));
-const intersect=(a,b)=>[...a].filter(x=>b.has(x));
 const norm=s=>(s||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
 const key=(a,b)=>JSON.stringify([a,b]);
 
@@ -79,12 +78,18 @@ function passingSignatures(patterns,boards){
 
 export function classifyLanes(roads,stops,feed,paths=null){
   const boarding=new Map(),pairs=new Map(),patterns=new Map(),routes=new Map(feed.routes.map(r=>[r.id,category(r)]));
+  const colors=new Map(feed.routes.map(r=>[r.id,r.diagramColor]));
   const routeForms=new Map(),detailed=roads.map(()=>new Map());
+  const travel=paths&&roads.map(()=>new Map());
   for(const p of feed.patterns){
     if(!patterns.has(p.route))patterns.set(p.route,[]);
     patterns.get(p.route).push(p);
     if(!routeForms.has(p.route))routeForms.set(p.route,new Set());
     routeForms.get(p.route).add(JSON.stringify(p.stops.map((s,i)=>[s,p.access?.[i]||'00'])));
+    if(travel)for(const arc of paths[p.key]||[]){
+      const use=travel[Math.abs(arc)-1];
+      if(use)use.set(p.route,(use.get(p.route)||0)|(arc>0?1:2));
+    }
   }
   for(const s of stops)for(const point of s.stations){
     if(!boarding.has(point.node))boarding.set(point.node,new Map());
@@ -109,15 +114,21 @@ export function classifyLanes(roads,stops,feed,paths=null){
   const empty=new Set();
   for(const {a,b,edges} of pairs.values()){
     const neighbors=new Map(),seen=new Set();
-    for(const i of edges)for(const v of [roads[i].a,roads[i].b]){
+    const eligible=edges.filter(i=>[roads[i].a,roads[i].b].every(v=>{
+      const at=boarding.get(v);
+      return same(at?.get(a)||empty,at?.get(b)||empty);
+    }));
+    // The shared lane ends before two services make different calls.
+    // Farther along the corridor they can share again when the sequences agree.
+    for(const i of eligible)for(const v of [roads[i].a,roads[i].b]){
       if(!neighbors.has(v))neighbors.set(v,[]);
       neighbors.get(v).push(i);
     }
     const wholeMatch=same(routeForms.get(a)||empty,routeForms.get(b)||empty)&&(routeForms.get(a)?.size||0)>0;
-    for(const start of edges){
+    for(const start of eligible){
       if(seen.has(start))continue;
       const run=[start],nodes=new Set(),pass=new Set();
-      let meters=0,equivalent=true;
+      let meters=0;
       seen.add(start);
       for(let j=0;j<run.length;j++){
         const {a:u,b:v,meters:length}=roads[run[j]];
@@ -125,17 +136,21 @@ export function classifyLanes(roads,stops,feed,paths=null){
         for(const x of [u,v]){
           if(nodes.has(x))continue;
           nodes.add(x);
-          const at=boarding.get(x),left=at?.get(a)||empty,right=at?.get(b)||empty;
-          if(!same(left,right))equivalent=false;
-          for(const id of intersect(left,right))pass.add(id);
+          for(const id of boarding.get(x)?.get(a)||empty)pass.add(id);
           for(const i of neighbors.get(x))if(!seen.has(i)){seen.add(i);run.push(i);}
         }
       }
       // Do not share a stroke inferred from an isolated short touch.
-      if(!equivalent||meters<75)continue;
+      if(meters<75)continue;
       const ahead=passingSignatures(patterns.get(a)||[],pass),behind=passingSignatures(patterns.get(b)||[],pass);
       if(!same(ahead,behind))continue;
-      const splitOnDetail=!wholeMatch&&!ahead.size;
+      // Two codes using exactly the same directed track can share ink
+      // on a stop-free run. Keep separate tracks where their calls split.
+      const commonTrack=travel&&!pass.size&&run.length>=2&&meters>=180&&run.every(i=>{
+        const used=travel[i].get(a);
+        return used&&used===travel[i].get(b);
+      });
+      const splitOnDetail=!wholeMatch&&((!ahead.size&&!commonTrack)||colors.get(a)!==colors.get(b));
       if(!splitOnDetail)for(const i of run)add(detailed,i,a,b);
     }
   }

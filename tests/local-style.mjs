@@ -60,6 +60,12 @@ assert.ok(scene.lines.every(line=>line.width===4.11));
 const lanes=scene.lines.map(l=>l.points[0][1]).sort((a,b)=>a-b);
 assert.ok(lanes.slice(1).every((y,i)=>Math.abs(y-lanes[i]-4.11-scene.separator)<1e-6),
   'A busy detailed corridor preserves the full separator between every pair of lines');
+const edgeRoutes=Array.from({length:28},(_,i)=>'edge-'+i);
+const offscreen={...stack,corridors:[road(0,1,[[0,-2],[10,-2]],edgeRoutes)]};
+const edgeScene=inkScene(offscreen,{routes:new Map(edgeRoutes.map(id=>[id,{id,diagramColor:'#216db8'}])),
+  hidden:new Set(),laneMode:'detailed'},900,700,{k:36,x:35,y:0,ratio:12},()=>0);
+assert.ok(edgeScene.lines.some(line=>line.points.some(p=>p[1]>0)),
+  'A visible lane survives when the corridor centerline lies beyond the viewport');
 
 const {orderJunctionLanes}=await import('../dist/junction-order.mjs');
 const at=(i,end,out)=>({i,end,out,key:2*i+end});
@@ -97,3 +103,46 @@ assert.ok(fork[0].points[0][0]<0,'A tight fork gets more room on its fixed throu
 assert.deepEqual(fork.map(edge=>edge.points.at(-1)),[[1,0],[-12,0],[0,7]]);
 spaceJunctionApproaches(protectedFork,certified,1,[{stations:[{node:0}]}]);
 assert.deepEqual(protectedFork.map(edge=>edge.points[0]),[[0,0],[0,0],[0,0]],'A boarding junction remains anchored');
+
+const {bundleJunctionApproaches}=await import('../dist/junction-bundles.mjs');
+const spanRoad=(a,b,points,id)=>({a,b,points,raw:points.map(p=>p.map(x=>x*18)),
+  routes:[id],meters:40,estimate:false});
+const approaches=[
+  spanRoad(0,1,[[0,0],[1,0]],'a'),spanRoad(1,2,[[1,0],[2,0]],'a'),
+  spanRoad(0,3,[[0,0],[1,1]],'b'),spanRoad(3,2,[[1,1],[2,0]],'b'),
+  spanRoad(0,4,[[0,0],[-1,0]],'a'),spanRoad(2,5,[[2,0],[3,0]],'a')
+];
+const approachPaths={north:[5,-5,1,2,6],south:[-6,-4,-3]};
+const bundled=bundleJunctionApproaches(approaches,[],approachPaths,(a,b)=>a.localeCompare(b));
+assert.equal(bundled.count,1);
+assert.deepEqual(bundled.roads.at(-1).routes,['a','b']);
+assert.deepEqual(bundled.paths,{north:[1,-1,3,2],south:[-2,-3]},'Both directions use the shared approach');
+const called=bundleJunctionApproaches(approaches,[{stations:[{node:1}]}],approachPaths,()=>0);
+assert.equal(called.count,0,'A stop on an intermediate leg protects that alignment');
+
+const {serviceDrawing}=await import('../dist/corridor-slots.mjs');
+const walked={corridors:[road(0,1,[[0,0],[1,0]],['a']),road(0,1,[[0,0],[0,1],[1,1],[1,0]],['a'])],
+  stops:[{stations:[{node:1,routes:['a']}]}],patternPaths:{'["a",0]':[1]}};
+assert.deepEqual(serviceDrawing(walked).corridors.map(c=>c.routes),[['a'],[]]);
+assert.deepEqual(serviceDrawing({...walked,patternPaths:{...walked.patternPaths,'["a",1]':[]}}).corridors.map(c=>c.routes),[['a'],['a']]);
+const incompleteWalk={...walked,stops:[{stations:[{node:3,routes:['a']}]}]};
+assert.deepEqual(serviceDrawing(incompleteWalk).corridors.map(c=>c.routes),[['a'],['a']]);
+const disconnected={...walked,corridors:[...walked.corridors,road(2,3,[[2,0],[3,0]],['a'])],
+  patternPaths:{'["a",0]':[1,3]}};
+assert.deepEqual(serviceDrawing(disconnected).corridors.map(c=>c.routes),[['a'],['a'],['a']],
+  'A disconnected walk keeps fallback ink for its route');
+
+const paired=[
+  road(0,1,[[0,-10],[0,0]],['r','a']),
+  road(1,2,[[0,0],[0,10]],['r']),
+  road(2,3,[[0,10],[0,20]],['r','b']),
+  road(1,4,[[0,0],[8,0],[8,8]],['a']),
+  road(2,4,[[0,10],[4,6],[6,6],[8,8]],['b']),
+  road(4,5,[[8,8],[14,14]],['a','b'])
+];
+const pairedPaths={'["r",0]':[1,2,3],'["a",0]':[1,4,6],'["b",0]':[-3,5,6]};
+const fixedStops=[1,2,4].map(node=>({stations:[{node}]}));
+assert.ok(spaceJunctionApproaches(paired,pairedPaths,1,fixedStops)>=2);
+assert.deepEqual(paired.slice(0,3).map(edge=>edge.points),[[[0,-10],[0,0]],[[0,0],[0,10]],[[0,10],[0,20]]]);
+assert.ok(paired[3].points.length+paired[4].points.length<7,'The two legs lose their unnecessary bends as one decision');
+assert.deepEqual(paired.slice(3,5).map(edge=>edge.points.at(-1)),[[8,8],[8,8]]);

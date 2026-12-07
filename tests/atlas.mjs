@@ -52,6 +52,23 @@ assert.deepEqual(classifyLanes(roads,boards,schedule)[0],
   {compact:[['a','b','c','d']],detailed:[['a','b'],['c'],['d']]});
 assert.deepEqual(classifyLanes([{a:2,b:3,meters:300,routes:['c','d']}],[],schedule)[0],
   {compact:[['c','d']],detailed:[['c'],['d']]});
+const sharedThenSeparate=classifyLanes(roads,[...boards.slice(0,2),{
+  stopIds:['east'],stations:[{node:2,routes:['a']}]
+}],{
+  ...schedule,
+  patterns:schedule.patterns.map(p=>p.route==='b'?{...p,stops:['west','mid']}:p)
+});
+assert.deepEqual(sharedThenSeparate.map(lane=>lane.detailed),[
+  [['a','b'],['c'],['d']],[['a'],['b'],['c'],['d']]
+], 'A common pair of calls can share ink before the boarding patterns diverge');
+const throughSchedule={routes:['a','b'].map(id=>route(id)),patterns:[
+  {route:'a',key:'east',stops:['a-west','a-east']},
+  {route:'b',key:'also-east',stops:['b-west','b-east']}
+]};
+const unboardedRun=roads.map(edge=>({...edge,routes:['a','b']}));
+assert.deepEqual(classifyLanes(unboardedRun,[],throughSchedule,{east:[1,2],'also-east':[1,2]})[0].detailed,[['a','b']]);
+assert.deepEqual(classifyLanes(unboardedRun,[],throughSchedule,{east:[1,2],'also-east':[-2,-1]})[0].detailed,[['a'],['b']],
+  'Verified opposite-direction services retain different Detailed lanes');
 const rapid={...schedule,routes:schedule.routes.map(r=>r.id==='d'?{...r,service:'BRT'}:r)};
 assert.deepEqual(classifyLanes(roads,boards,rapid)[0].compact,[['a','b','c','d']],
   'The same physical alignment and boarding point support one Compact stroke');

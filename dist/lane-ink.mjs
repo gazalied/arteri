@@ -25,7 +25,8 @@ export function lanePlan(layout,mode='detailed',fullSpacing=false){
   const key=fullSpacing?mode+"-local":mode;
   if(cache.has(key))return cache.get(key);
   const nodes=new Map(),pairs=new Map(),signs=new Int8Array(layout.corridors.length),rows=[];
-  const movement=mode==='detailed'?corridorMovements(layout).pairs:new Map();
+  const walks=mode==='detailed'?corridorMovements(layout):null;
+  const movement=walks?.pairs??new Map();
   for(const [i,c] of layout.corridors.entries()){
     const p=c.points,j=p.length-1;
     const a=unit(minus(p[1],p[0])),b=unit(minus(p[j-1],p[j]));
@@ -41,8 +42,11 @@ export function lanePlan(layout,mode='detailed',fullSpacing=false){
   for(const arms of nodes.values()){
     const choices=[];
     for(let i=0;i<arms.length;i++)for(let j=i+1;j<arms.length;j++){
-      const a=arms[i],b=arms[j],facing=-dot(a.out,b.out),shared=a.routes.filter(r=>b.routes.includes(r)).length;
+      const a=arms[i],b=arms[j],facing=-dot(a.out,b.out),possible=a.routes.filter(r=>b.routes.includes(r));
+      const shared=possible.length;
       const confirms=movement.get(armPairKey(a.key,b.key))?.size||0;
+      if(fullSpacing&&walks&&!confirms&&possible.every(r=>walks.byCorridor.get(a.i)?.has(r)&&
+        walks.byCorridor.get(b.i)?.has(r)&&!walks.unresolved.has(r)))continue;
       if(a.i!==b.i&&shared&&(arms.length===2||facing>.12||confirms&&facing>-.20)){
         const score=mode==='detailed'?Math.min(shared,4)+Math.min(confirms,4)*1.42+facing*3.4:shared*2+facing;
         choices.push({a,b,score});
@@ -87,13 +91,21 @@ export function lanePlan(layout,mode='detailed',fullSpacing=false){
       for(let i=0;i<arms.length;i++)for(let j=i+1;j<arms.length;j++){
         const a=arms[i],b=arms[j],continued=pairs.get(a.key)?.key===b.key;
         const confirmed=movement.get(armPairKey(a.key,b.key))?.has(r);
-        const s=-dot(a.out,b.out)+(continued?3:0)+(confirmed?1.4:0);
+        const s=-dot(a.out,b.out)+(continued?3:0)+(confirmed?(fullSpacing?6:1.4):0);
         if(s>score){score=s;best=[a,b];}
       }
       fixed.set(r,{offset:best?join(...best):arms[0].offset,
         axis:best?.[0].out||arms[0].out,arms,through:best,degree:nodes.get(node).length});
     }
     ports.set(node,fixed);
+  }
+  if(junctions)for(const [i,row] of rows.entries()){
+    let reach=0;
+    for(const id of row.routes){
+      reach=Math.max(reach,Math.abs(slot(i,id))/.43);
+      for(const node of row.n)reach=Math.max(reach,length(ports.get(node)?.get(id)?.offset??[0,0]));
+    }
+    row.reach=reach;
   }
   const result={rows,ports,slot,junctions};
   cache.set(key,result);return result;
@@ -211,15 +223,28 @@ export function boardingTracks(layout){
   for(const all of at.values())for(const a of all){
     const other=all.filter(b=>a.i!==b.i&&a.depart!==b.depart&&dot(a.along,b.along)>.14&&a.ids.some(r=>b.ids.includes(r)))
       .sort((b,c)=>dot(a.along,c.along)-dot(a.along,b.along)||b.i-c.i)[0];
-    ends.set(a.key,{...a,join:other?join(a,other):null});
+    ends.set(a.key,{...a,join:other?join(a,other):null,other:other?.i});
   }
   track={rows,ends};sideCache.set(layout,track);return track;
+}
+export function laneReach(plan,i,gap,track){
+  // The sharpest join and bend in either lane renderer set the envelope.
+  const reach=(plan.rows[i].reach??0)*gap;
+  if(!track?.rows.has(i))return reach;
+  const main=i=>track.rows.get(i).main.reduce((max,id)=>Math.max(max,Math.abs(plan.slot(i,id))),0);
+  let extent=main(i);
+  for(let j=0;j<4;j++){
+    const other=track.ends.get(i*4+j)?.other;
+    if(other!=null)extent=Math.max(extent,main(other));
+  }
+  return Math.max(reach,Math.max(8.2,gap*1.52,gap*(extent+1.3))/.57);
 }
 export function boardingTrackPoints(track,plan,i,ids,sign,points,gap){
   const rails=track.rows.get(i);
   if(sign===0&&rails.main.length>1)return lanePoints(plan,i,ids[0],points,gap);
-  const extent=rails.main.reduce((k,id)=>Math.max(k,Math.abs(plan.slot(i,id))),0);
-  const railGap=Math.max(8.2,gap*1.52,gap*(extent+1.3)),last=points.length-1,nodes=plan.rows[i].n;
+  const extent=edge=>track.rows.get(edge)?.main.reduce((k,id)=>Math.max(k,Math.abs(plan.slot(edge,id))),0)??0;
+  const spacing=edge=>Math.max(8.2,gap*1.52,gap*(extent(edge)+1.3));
+  const railGap=spacing(i),last=points.length-1,nodes=plan.rows[i].n;
   const output=[],get=end=>track.ends.get(i*4+end*2+Number(sign<0));
   for(let j=0;j<points.length;j++){
     const p=points[j],a=j>0&&unit(minus(p,points[j-1])),b=j<last&&unit(minus(points[j+1],p));
@@ -231,7 +256,8 @@ export function boardingTrackPoints(track,plan,i,ids,sign,points,gap){
     const end=Number(j===last),rail=get(end),d=a||b;
     const main=sign===0,all=plan.ports.get(nodes[end])?.get(ids[0]);
     const onSides=all?.arms.some(q=>q.i!==i&&track.rows.get(q.i)?.main.includes(ids[0]));
-    const off=main?(onSides?[0,0]:null):rail?.join?times(rail.join,railGap):null;
+    const contactGap=rail?.other==null?railGap:Math.max(railGap,spacing(rail.other));
+    const off=main?(onSides?[0,0]:null):rail?.join?times(rail.join,contactGap):null;
     let pos=off&&add(p,off);
     if(!pos){
       const plain=plan.ports.get(nodes[end])?.get(ids[0]);
