@@ -1,4 +1,4 @@
-# Arteri � Alpha 0.0.15
+# Arteri · Alpha 0.0.15
 
 A browser transit map studio. Open a GTFS Schedule ZIP to explore a geographic map in MapLibre or an interactive corridor diagram. GTFS processing takes place locally in a worker. No API key or GTFS upload endpoint is required.
 
