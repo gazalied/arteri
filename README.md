@@ -1,0 +1,34 @@
+# Arteri � Alpha 0.0.15
+
+A browser transit map studio. Open a GTFS Schedule ZIP to explore a geographic map in MapLibre or an interactive corridor diagram. GTFS processing takes place locally in a worker. No API key or GTFS upload endpoint is required.
+
+The compiler matches GTFS shapes and stop sequences to build a shared corridor graph. It combines supported traces of the same carriageway, removes unserved ends, and fits long through runs on a square grid. Small terminal circuits are reduced to a common stem when all the stops use the same way out, and redundant ramp arms are folded into one turn. Only connected streets share those adjustments, and their boarding coordinates limit how far the schematic can move. Geographic coordinates, service identities, stop order and transfer data stay in the source feed.
+
+Compact and Detailed share the same corridor geometry. Compact draws one stroke for services of the same kind where they share a corridor, with separate strokes for BRT and regular buses. Detailed keeps a route in the same lane across a continuing corridor and separates distinct boarding patterns. Stop labels can wrap or use a short leader. A station bar groups corresponding boarding marks; opposite curb stops keep separate points and can share a caption. Click a code to select a trip pattern, or a shared stroke to list its routes. Selecting a stop highlights the full paths of patterns that serve it in either map. Other patterns stay in faint gray. Nearby stops use straight-line GTFS coordinates and appear separately from GTFS transfers. Route colors follow the feed.
+
+Geographic view uses the original shapes and stop coordinates. Dashed sections are inferred from GTFS stop order. The current schematic can be exported as SVG with its lane mode and grid. Compiled maps saved by earlier versions can be reopened and recompiled; a GTFS ZIP remains the source for full schedule data.
+
+Serve `dist/` over HTTP. Run `node tests/arteri.mjs [GTFS ZIP ...]` for the legacy stop-graph checks and `node tests/atlas.mjs [GTFS ZIP ...]` for shared corridor, stop and route integrity checks. Run `node tests/viewport.mjs` for camera synchronization. `python tools/arteri-demo.py` rebuilds the fictional demo.
+
+`node tools/render-audit.mjs input.zip output-directory` creates a network overview and 25 overlapping regional SVGs in each schematic mode for visual regression review.
+
+Ride matches device GPS fixes to GTFS shapes and ordered stops. Camera shows nearby stops by GPS and compass bearing on compatible phones; it does not recognize signs or use live operator data. Layers adds GTFS ZIPs to a single network, with separate IDs for each source. Record accepts GPS traces or a manually drawn route. Review suggested stops, edit the line, then save as a local layer, export an editable backup or export a GTFS ZIP. Keep Arteri in the foreground while recording. Browser storage is device-local.
+
+## Source map
+
+| Responsibility | Files |
+| --- | --- |
+| Page, controls and selection | `dist/index.html`, `dist/arteri.css`, `dist/arteri.mjs` |
+| Read GTFS and run the current compiler off the UI thread | `dist/feed.mjs`, `dist/compile-worker.mjs`, `dist/atlas.mjs` |
+| Build shared tracks and preserve actual calls | `dist/passenger-graph.mjs`, `dist/carriageways.mjs`, `dist/passenger-topology.mjs` |
+| Simplify the drawing on the grid | `dist/boarding-spines.mjs`, `dist/recover-corridors.mjs`, `dist/grid-layout.mjs`, `dist/access-layout.mjs` |
+| Follow trips and choose an emphasis | `dist/pattern-paths.mjs`, `dist/trip-guides.mjs` |
+| Draw the raw geography or the diagram | `dist/geographic.mjs`, `dist/diagram.mjs`, `dist/service-lanes.mjs`, `dist/lane-ink.mjs`, `dist/viewport.mjs` |
+| GPS, camera, layers and draft editing | `dist/field.mjs`, `dist/field-data.mjs`, `dist/ride-geometry.mjs`, `dist/field.css` |
+| Verify outcomes | `tests/`, `tools/render-audit.mjs` |
+
+The older stop-only compiler lives in `tests/reference/` for comparison. The deployed application uses the corridor compiler.
+
+The original Freiburg LOOM browser wrapper remains at `dist/loom/index.html`; its license, engine source, patches and credits are included. Arteri's compiler is independent of those WebAssembly stages.
+
+On phones, Search is in the bottom dock. Settings contains layers and exports. Drag the sheet handle to resize or close it. In Geographic, tap a transit stroke to see routes on that section; the compass resets map rotation. Camera groups close stops with the same name and shows approximate, selectable markers within 320 m. The manifest supports standalone installation on compatible browsers; offline startup is not provided.
