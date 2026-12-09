@@ -48,7 +48,8 @@ async function desktop(browser){
   const {page,context,errors}=candidate;
   const b=await fixture(page,feed,'bundle-v2',200);
   assert.equal(a.routes,b.routes);
-  await page.screenshot({path:join(out,'arteri-desktop-v2.png')});
+  const desktopJpeg=await page.screenshot({type:'jpeg',quality:55,path:join(out,'arteri-desktop-v2.jpg')});
+  console.log('ARTERI_APP desktop-v2 '+desktopJpeg.toString('base64'));
   await page.locator('#compactView').click();
   assert.equal(await page.locator('#compactView').getAttribute('aria-pressed'),'true');
   await page.locator('#detailedView').click();
@@ -88,7 +89,8 @@ async function touch(browser){
   await pinch('touchStart',30,30);
   for(const n of [40,56,74,86])await pinch('touchMove',n,n);
   await pinch('touchEnd',0,0);
-  await page.screenshot({path:join(out,'arteri-mobile-v2.png')});
+  const mobileJpeg=await page.screenshot({type:'jpeg',quality:55,path:join(out,'arteri-mobile-v2.jpg')});
+  console.log('ARTERI_APP mobile-v2 '+mobileJpeg.toString('base64'));
   await page.locator('#fileInput').setInputFiles('dist/demo.zip');
   await page.waitForFunction(()=>window.qaCompile?.routes>=14,undefined,{timeout:60000});
   assert.deepEqual(errors,[]);
