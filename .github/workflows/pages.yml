@@ -1,0 +1,49 @@
+name: Publish Arteri to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: arteri-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the static app
+        run: |
+          node tests/arteri.mjs
+          node tests/atlas.mjs
+          node tests/bundle-layout.mjs
+          node tests/local-style.mjs
+          node tests/viewport.mjs
+          node tests/field.mjs
+          test -s dist/index.html
+          test -s dist/demo.zip
+          cp LICENSE dist/LICENSE
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment

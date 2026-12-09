@@ -1,6 +1,6 @@
 # Remaining limitations
 
-The classic renderer remains the normal application default. The experimental renderer is a branch evaluation and will fall back if it cannot publish a valid scene.
+The classic renderer opens by default. The experimental renderer is available through `?schematic=bundle-v2` and falls back to Classic if it cannot produce a valid scene.
 
 Graph constraints focus on parallel overlaps and constrained approach lengths. Distinct-grade and source-required crossings cannot be classified reliably from every GTFS feed. The benchmark labels its conflict measures as screen-space proxies. Ribbon spacing remains imperfect in dense multi-arm junctions.
 
