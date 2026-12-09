@@ -1,6 +1,6 @@
 # Remaining limitations
 
-The classic renderer opens by default. The experimental renderer is available through `?schematic=bundle-v2` and falls back to Classic if it cannot produce a valid scene.
+The classic renderer opens by default. Use the Renderer menu in Schematic view or `?schematic=bundle-v2` to open Bundle v2. The map identifies the Classic fallback if Bundle v2 cannot produce a valid scene.
 
 Graph constraints focus on parallel overlaps and constrained approach lengths. Distinct-grade and source-required crossings cannot be classified reliably from every GTFS feed. The benchmark labels its conflict measures as screen-space proxies. Ribbon spacing remains imperfect in dense multi-arm junctions.
 
