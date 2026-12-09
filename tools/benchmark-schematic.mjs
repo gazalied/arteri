@@ -23,7 +23,7 @@ const options={routes:new Map(feed.routes.map(r=>[r.id,r])),hidden:new Set(),lab
 const w=1200,h=840;
 const locations=key==='transjakarta'?[
   ['menteng-gondangdia',[106.838,-6.192],3.1],
-  ['bundaran-hi-tosari',[106.8224,-6.199],1.35],
+  ['bundaran-hi-tosari',[106.8224,-6.198],2.3],
   ['sudirman-thamrin-monas',[106.823,-6.185],4.25],
   ['casablanca-karet',[106.8368,-6.221],3.65],
   ['csw-asean-blok-m',[106.8008,-6.2425],2.25],
@@ -35,7 +35,8 @@ function semantic(scene){
   const stops=new Set(scene.stops.flatMap(stop=>stop.stopIds));
   const served=new Set(scene.corridors.flatMap(road=>road.routes));
   const patterns=feed.patterns.filter(p=>counts.has(p.route));
-  let broken=0,empty=0,passengerStops=0,unplaced=0,discontinuousPatterns=0,foreignArcs=0;
+  let broken=0,empty=0,passengerStops=0,unplaced=0,discontinuousPatterns=0,foreignArcs=0,unorderedCalls=0,missingPlatforms=0;
+  const stopAt=new Map(scene.stops.flatMap(s=>s.stopIds.map(id=>[id,s])));
   for(const stop of feed.stops)if(stop.routes.some(r=>counts.has(r))){
     passengerStops++;
     if(!stops.has(stop.id))unplaced++;
@@ -44,17 +45,27 @@ function semantic(scene){
     const arcs=scene.patternPaths[p.key]??[];
     if(p.stops.length>1&&!arcs.length)empty++;
     let last,bad=false;
+    const visits=p.stops.map(id=>stopAt.get(id)?.stations.find(s=>s.routes.includes(p.route))?.node);
+    missingPlatforms+=visits.filter(node=>node==null).length;
+    const ordered=visits.filter((node,i)=>!i||node!==visits[i-1]);
+    const nodes=[];
     for(const arc of arcs){
       const edge=scene.corridors[Math.abs(arc)-1];
       if(!edge?.routes.includes(p.route)){foreignArcs++;bad=true;continue;}
       const first=arc>0?edge.a:edge.b,next=arc>0?edge.b:edge.a;
       if(last!==undefined&&last!==first){broken++;bad=true;}
-      last=next;
+      if(!nodes.length)nodes.push(first);
+      last=next;nodes.push(next);
     }
     if(bad)discontinuousPatterns++;
+    if(ordered.length>1){
+      let i=0;
+      for(const node of nodes)if(node===ordered[i])i++;
+      if(i!==ordered.length||nodes[0]!==ordered[0]||nodes.at(-1)!==ordered.at(-1))unorderedCalls++;
+    }
   }
   return {passengerStops,unplaced,attachedStops:scene.stops.filter(s=>s.attached).length,missingRoutes:routeIds.filter(r=>!served.has(r)).length,
-    patterns:patterns.length,empty,broken,discontinuousPatterns,foreignArcs};
+    patterns:patterns.length,empty,broken,discontinuousPatterns,foreignArcs,missingPlatforms,unorderedCalls};
 }
 
 function metrics(scene,view){

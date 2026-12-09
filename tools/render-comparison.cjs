@@ -13,7 +13,7 @@ const out=process.argv[2];
       await page.setContent('<style>body{margin:0;background:#eef2f6;display:flex;gap:8px;font:15px system-ui}div{flex:1;min-width:0}img{display:block;width:100%}</style>'+
         images.map((src,i)=>'<div><img src="data:image/svg+xml;base64,'+src+'" alt="'+(i?'Bundle layout':'Classic layout')+'"></div>').join(''));
       const jpeg=await page.screenshot({type:'jpeg',quality:59,path:join(out,id+'-comparison.jpg')});
-      if(/bundaran-hi-tosari|csw-asean|full-network|menteng-gondangdia/.test(id)){
+      if(id){
         console.log('ARTERI_VISUAL '+id+' '+jpeg.toString('base64'));
       }
     }

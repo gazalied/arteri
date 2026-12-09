@@ -66,6 +66,13 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
+      - name: Check the original FDTJ map
+        run: |
+          if curl -4 -fsSL --connect-timeout 8 --max-time 20 https://www.transportforjakarta.com/_files/ugd/3e64af_f9976c69025945459f94d9b494e463b4.pdf -o review/fdtj.pdf && command -v pdftoppm; then
+            pdfinfo review/fdtj.pdf | grep -E '^Title|^Pages|^Page size'
+            pdftoppm -scale-to 1100 -singlefile -x 255 -y 165 -W 360 -H 330 -jpeg review/fdtj.pdf review/fdtj-detail
+            echo "ARTERI_REFERENCE fdtj-downtown-detail $(base64 -w0 review/fdtj-detail.jpg)"
+          fi
       - name: Rasterize actual layout comparisons
         run: node tools/render-comparison.cjs review/output
       - name: Open the application on desktop and touch viewports

@@ -59,6 +59,67 @@ function nearbyPairs(legs, anchors) {
   return candidates;
 }
 
+// Fit the dominant axis of a whole through-run. Adjacent road legs only
+// get paired when there is both direction and common service evidence.
+function throughBands(legs,roads,anchors){
+  const byNode=new Map(),opposite=new Int32Array(2*legs.length).fill(-1);
+  for(const [i,l] of legs.entries())for(const [end,node] of [[0,l.a],[1,l.b]]){
+    let list=byNode.get(node);if(!list)byNode.set(node,list=[]);
+    list.push(2*i+end);
+  }
+  for(const list of byNode.values()){
+    const options=[];
+    for(let a=0;a<list.length;a++)for(let b=a+1;b<list.length;b++){
+      const p=list[a],q=list[b],u=legs[p>>1],v=legs[q>>1];
+      const facing=dot(u.axis,v.axis)*(p%2===q%2?-1:1);
+      if(facing<.88)continue;
+      const shared=roads[u.road].routes.filter(r=>roads[v.road].routes.includes(r)).length;
+      if(!shared)continue;
+      options.push({p,q,score:facing+.09*Math.log2(1+shared)});
+    }
+    options.sort((a,b)=>b.score-a.score||a.p-b.p||a.q-b.q);
+    for(const {p,q} of options)if(opposite[p]===-1&&opposite[q]===-1){
+      opposite[p]=q;opposite[q]=p;
+    }
+  }
+  const used=new Uint8Array(legs.length),bands=[];
+  function walk(start){
+    let port=start,block=null;
+    const save=()=>{
+      if(!block||block.length<.85||block.legs.length<2)return;
+      const {normal,axis,signs,legs:group}=block;
+      const nodes=[...block.nodes];
+      const target=nodes.reduce((sum,id)=>sum+dot(anchors[id],normal),0)/nodes.length;
+      bands.push({nodes,normal,target});
+      for(let i=0;i<group.length;i++){
+        const leg=legs[group[i]];
+        leg.preferred=axis.map(n=>n*signs[i]);
+        leg.aligned=true;
+      }
+    };
+    while(port>=0&&!used[port>>1]){
+      const i=port>>1,l=legs[i],sign=port%2?-1:1;
+      used[i]=1;
+      const angle=Math.atan2(l.axis[1]*sign,l.axis[0]*sign),key=Math.round(angle/octant);
+      const axis=[Math.cos(key*octant),Math.sin(key*octant)],normal=[-axis[1],axis[0]];
+      const target=(a,b)=>[Math.min(a,b),Math.max(a,b)];
+      const [lo,hi]=target(dot(anchors[l.a],normal),dot(anchors[l.b],normal));
+      if(!block||dot(axis,block.axis)<.999||Math.max(hi,block.hi)-Math.min(lo,block.lo)>1.55){
+        save();
+        block={axis,normal,lo,hi,length:0,legs:[],signs:[],nodes:new Set()};
+      }
+      block.lo=Math.min(lo,block.lo);block.hi=Math.max(hi,block.hi);
+      block.length+=l.length;block.legs.push(i);block.signs.push(sign);
+      block.nodes.add(l.a);block.nodes.add(l.b);
+      port=opposite[port^1];
+    }
+    save();
+  }
+  for(let port=0;port<opposite.length;port++)if(opposite[port]===-1&&!used[port>>1])walk(port);
+  for(let i=0;i<legs.length;i++)if(!used[i])walk(2*i);
+  return bands;
+}
+
 export async function solveBundleGraph(roads, stops, lanes, yielding=async()=>{}) {
   const start=performance.now(), anchors=[], byNode=new Map(), chains=[], legs=[], counts=[], importance=[];
   const newPoint=p=>{anchors.push(p.slice());counts.push(0);importance.push(0);return anchors.length-1;};
@@ -121,6 +182,7 @@ export async function solveBundleGraph(roads, stops, lanes, yielding=async()=>{}
     // Allocate space near busy ports while respecting very short links.
     l.min=Math.min(want,Math.max(.45,l.length*2.25+.28));
   }
+  const bands=throughBands(legs,roads,anchors);
   const pairs=nearbyPairs(legs,anchors), positions=anchors.map(p=>p.slice());
   const gx=new Float64Array(anchors.length),gy=new Float64Array(anchors.length),weights=new Float64Array(anchors.length);
   const impulse=(i,x,y,w)=>{gx[i]+=x*w;gy[i]+=y*w;weights[i]+=w;};
@@ -144,6 +206,10 @@ export async function solveBundleGraph(roads, stops, lanes, yielding=async()=>{}
       const x=preferred[0]*push-normal[0]*turn,y=preferred[1]*push-normal[1]*turn;
       impulse(a,-x,-y,1.08);impulse(b,x,y,1.08);
     }
+    for(const band of bands)for(const id of band.nodes){
+      const d=band.target-dot(positions[id],band.normal);
+      impulse(id,band.normal[0]*d,band.normal[1]*d,1.18);
+    }
     for(const p of pairs){
       const shortage=deficit(p);
       if(shortage<.001)continue;
@@ -160,20 +226,31 @@ export async function solveBundleGraph(roads, stops, lanes, yielding=async()=>{}
     }
     if(round%5===4)await yielding();
   }
-  const preserved=legs.every(l=>dot(sub(positions[l.b],positions[l.a]),l.axis)>.004);
-  // A highly conflicting solve can flip a short leg. Find a single step
-  // along the displacement field that preserves every original leg.
-  let damping=1;
-  if(!preserved){
-    for(const l of legs){
-      const ahead=dot(sub(positions[l.b],positions[l.a]),l.axis);
-      if(ahead<.004)damping=Math.min(damping,.88*l.length/(l.length-ahead));
-    }
+  // Keep geographic ordering wherever short approach constraints conflict.
+  // Damping is local so one compressed link cannot shrink a different
+  // district's allocation. Recheck incident links after every pass.
+  const displacement=positions.map((p,i)=>sub(p,anchors[i]));
+  const factor=new Float64Array(anchors.length).fill(1), affected=new Set();
+  function revise(){
     for(const [i,p] of positions.entries()){
-      const a=anchors[i];
-      p[0]=a[0]+(p[0]-a[0])*damping;p[1]=a[1]+(p[1]-a[1])*damping;
+      const a=anchors[i],d=displacement[i];
+      p[0]=a[0]+d[0]*factor[i];p[1]=a[1]+d[1]*factor[i];
     }
   }
+  const reversed=l=>dot(sub(positions[l.b],positions[l.a]),l.axis)<Math.min(.004,l.length*.3);
+  for(let pass=0;pass<14;pass++){
+    const bad=new Set();
+    for(const l of legs)if(reversed(l)){bad.add(l.a);bad.add(l.b);}
+    if(!bad.size)break;
+    for(const id of bad){factor[id]*=.5;affected.add(id);}
+    revise();
+  }
+  let damping=1;
+  for(const l of legs)if(reversed(l)){
+    const ahead=dot(sub(positions[l.b],positions[l.a]),l.axis);
+    damping=Math.min(damping,.88*l.length/(l.length-ahead));
+  }
+  if(damping<1){for(let i=0;i<factor.length;i++)factor[i]*=damping;revise();}
   const nodes=new Map([...byNode].map(([id,index])=>[id,positions[index]]));
   const bounds=[Infinity,Infinity,-Infinity,-Infinity];
   for(const [x,y] of positions){
@@ -182,7 +259,7 @@ export async function solveBundleGraph(roads, stops, lanes, yielding=async()=>{}
   }
   return {
     points:chains.map(ids=>ids.map(id=>positions[id])), nodes, bounds,
-    clearance:{pairs:pairs.length,seeded,before:initialDeficit,after:pairs.reduce((n,p)=>n+deficit(p),0),damping},
+    clearance:{pairs:pairs.length,seeded,throughBands:bands.length,before:initialDeficit,after:pairs.reduce((n,p)=>n+deficit(p),0),dampedControls:affected.size,damping},
     ms:performance.now()-start
   };
 }

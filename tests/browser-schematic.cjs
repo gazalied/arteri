@@ -24,12 +24,17 @@ async function begin(browser,{mobile,experimental}){
     };
   });
   await page.goto(host+'/'+(experimental?ui:''));
+  // The normal Arteri startup already opens a demo in a fresh profile.
+  // Import only after that read and worker have settled.
+  await page.waitForFunction(()=>window.qaCompile?.routes>0,undefined,{timeout:35000});
   return {page,context,errors};
 }
 async function fixture(page,f,engine,routeMinimum){
   await page.locator('#baseInput').setInputFiles(f);
   await page.waitForFunction(({engine,routeMinimum})=>window.qaCompile?.engine===engine&&window.qaCompile.routes>=routeMinimum&&
-    document.querySelector('#phaseText').textContent.startsWith('Map ready'),{engine,routeMinimum},{timeout:90000});
+    document.querySelector('#phaseText').textContent.startsWith('Map ready'),{engine,routeMinimum},{timeout:85000})
+    .catch(async error=>{throw Error(String(error)+' / '+JSON.stringify(await page.evaluate(()=>[
+      document.querySelector('#phaseText').textContent,window.qaCompile])));});
   await page.waitForFunction(()=>document.querySelector('#emptyMap').hidden);
   return page.evaluate(()=>window.qaCompile);
 }
