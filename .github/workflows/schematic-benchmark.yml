@@ -1,0 +1,56 @@
+name: Schematic benchmark
+on:
+  push:
+    branches: [urban-dev/schematic-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing regression suite
+        run: |
+          node tests/arteri.mjs
+          node tests/atlas.mjs
+          node tests/local-style.mjs
+          node tests/viewport.mjs
+          node tests/field.mjs
+      - name: Exercise the bundled LOOM WebAssembly pipeline
+        run: |
+          mkdir -p tests/tmp/feed
+          unzip -q dist/loom/sample-gtfs.zip -d tests/tmp/feed
+          timeout 120 node tests/engine.cjs
+      - name: Fetch public benchmark inputs
+        run: |
+          mkdir -p review/input review/output
+          curl --fail --location --retry 2 --max-time 75 https://gtfs.transjakarta.co.id/files/file_gtfs.zip -o review/input/transjakarta.zip
+          curl --fail --location --retry 2 --max-time 75 https://developer.trimet.org/schedule/gtfs.zip -o review/input/trimet.zip
+          sha256sum review/input/*.zip
+          unzip -tq review/input/transjakarta.zip
+      - name: Compare real networks
+        run: |
+          if test -f tools/benchmark-schematic.mjs; then
+            node tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta
+            node tools/benchmark-schematic.mjs review/input/trimet.zip review/output portland
+          else
+            node tests/atlas.mjs review/input/transjakarta.zip
+            node tools/render-audit.mjs review/input/transjakarta.zip review/output
+          fi
+      - name: Archive render evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arteri-schematic-evidence
+          path: review/output
+          if-no-files-found: ignore
+          retention-days: 14
