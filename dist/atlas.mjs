@@ -14,6 +14,7 @@ import {fitCorridorAxes} from './corridor-axes.mjs';
 import {straightenDrawing} from './drawing-axes.mjs';
 import {fitBoardingSpines} from './boarding-spines.mjs';
 import {stationGroups,fitPairedPlatforms} from './station-groups.mjs';
+import {DESIGN_PITCH,solveBundleGraph,orderByBranches,validateBundleScene} from './bundle-layout.mjs';
 
 const UNIT=100, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const length=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -231,8 +232,11 @@ function corridors(graph,diagram,grid,pitch){
       // A fitted graph sample can be shifted by a nearby branch and by
       // itself is not enough evidence for a new bend between these ports.
       const reference=chord>=meters*.91?raw:design;
-      let line=gridPath(ids,simplify(reference,tol,true),diagram,grid,pitch);
-      if(line.length<2)line=[grid[ids[0]],grid[ids.at(-1)]].map(p=>p.map(n=>n*pitch));
+      // The bundle solver builds independent continuous geometry from
+      // geographic evidence. The legacy writer still uses its fixed grid.
+      let line=grid?gridPath(ids,simplify(reference,tol,true),diagram,grid,pitch):
+        simplify(raw,clamp(22+meters*.055,19,150));
+      if(line.length<2)line=grid?[grid[ids[0]],grid[ids.at(-1)]].map(p=>p.map(n=>n*pitch)):[raw[0],raw.at(-1)];
       const points=line.map(unit);
       return {a:ids[0],b:ids.at(-1),raw,points,routes:first.routes,estimate:first.estimate,meters};
     };
@@ -244,6 +248,7 @@ function corridors(graph,diagram,grid,pitch){
   // Geometry sometimes describes two very short road approaches between
   // exactly the same junctions. If the traces stay close throughout, there
   // is one passenger corridor here; roads which only cross never get here.
+  if(!grid)return out;
   const pairs=new Map(),result=[];
   const covers=(a,b)=>a.every(p=>{
     for(let k=1;k<b.length;k++)if(projection(p,b[k-1],b[k]).d<=66**2)return true;
@@ -353,7 +358,13 @@ function contractInGrid(graph,grid,collapsed=[]){
   for(const e of graph.edges)out.add(node(e.a),node(e.b),e.routes,e.estimate);
   return {graph:{...graph,edges:indexEdges(out.edges),anchored:remapAnchors(graph,node)},node};
 }
-export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null){
+export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{engine,profile=null}={}){
+  let previous=performance.now();
+  function measure(stage){
+    const current=performance.now();
+    if(profile)profile[stage]=Math.round((current-previous)*10)/10;
+    previous=current;
+  }
   const selected=new Set(selection),active=feed.geometry.filter(g=>selected.has(g.route));
   if(!active.length)throw Error('No drawable routes in this selection.');
   const origin=active[0].coords[0],reference={origin,offset:[0,0],unit:UNIT};
@@ -368,6 +379,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   report({name:'Match shared corridors',percent:14,done:0,total:g.length});
   await yielding();
   const matched=await buildRoadGraph(g,info,step,report,yielding);
+  measure('corridorMatch');
   const groups=placeStops(feed,selected,origin);
   const complexes=stationGroups(groups),guides=tripGuides(feed.patterns,g,groups);
   report({name:'Connect routes in stop order',percent:58});
@@ -380,6 +392,43 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   const graph=settleJunctions(trimEndApproaches(passengerTopology(carriageways,groups),step));
   const laneOrder=(a,b)=>info.priority.get(a)-info.priority.get(b);
   for(const e of graph.edges)e.routes.sort(laneOrder);
+  measure('passengerGraph');
+  if(engine==='bundle-v2'){
+    const roads=corridors(graph,graph.vertices,null,null);
+    const bearings=boardingBearings(feed,groups,g,selected);
+    const stops=locateStops(groups,graph,graph.vertices,bearings);
+    const paths=patternPaths(feed.patterns,roads,stops,g,selected,guides);
+    const lanes=classifyLanes(roads,stops,feed,paths);
+    measure('patternGraph');
+    report({name:'Allocate room for service bundles',percent:85});
+    await yielding();
+    const drawn=await solveBundleGraph(roads,stops,lanes,yielding);
+    measure('layout');
+    for(const [i,road] of roads.entries())road.points=drawn.points[i];
+    for(const stop of stops){
+      const previous=stop.pos;
+      for(const station of stop.stations){
+        const p=drawn.nodes.get(station.node);
+        if(p){
+          if(previous[0]===station.pos[0]&&previous[1]===station.pos[1])stop.pos=p;
+          station.pos=p;
+        }
+      }
+    }
+    report({name:'Order routes through junctions',percent:94});
+    await yielding();
+    const {ordered,...ordering}=orderByBranches(roads,lanes,paths,feed.patterns);
+    measure('ordering');
+    const stats={...passenger.stats,stops:stops.length,edges:graph.edges.length,corridors:roads.length,
+      patterns:Object.keys(paths).length,routes:new Set(roads.flatMap(c=>c.routes)).size,
+      shapedRoutes:new Set(g.filter(o=>o.source).map(o=>o.route)).size};
+    const result={style:'corridors',engine,laneDetail:true,stops,stationGroups:complexes,corridors:deflate(roads,ordered),
+      patternPaths:paths,bounds:drawn.bounds,reference,stats,stable:true,completeNetwork:true,
+      design:{pitch:DESIGN_PITCH,clearance:drawn.clearance,ordering}};
+    validateBundleScene(result);
+    measure('scene');
+    return result;
+  }
   const {positions:local,aligned}=straightenStreets(graph,step);
   const bearings=boardingBearings(feed,groups,g,selected);
   const pitch=gridStep(step),{positions:provisional,fitted}=fitCorridorAxes(graph,local,step,pitch);
@@ -413,6 +462,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
     vehicleEdgesRemoved:graph.vehicleEdgesRemoved||0,...passenger.stats};
   report({name:'Group services by boarding pattern',percent:93});
   await yielding();
+  measure('layout');
   const paths=patternPaths(feed.patterns,roads,stops,g,selected,guides);
   stats.spacedApproaches=spaceJunctionApproaches(roads,paths,pitch/UNIT,stops);
   const bounds=roads.reduce((b,c)=>box(c.points,b),[Infinity,Infinity,-Infinity,-Infinity]);
@@ -422,6 +472,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   stats.detailedBundles=lanes.reduce((n,p)=>n+p.detailed.filter(ids=>ids.length>1).length,0);
   stats.sideLanes=lanes.filter(p=>p.side).length;
   const layout={style:'corridors',grid:{step:pitch/UNIT},laneDetail:true,stops,stationGroups:complexes,corridors:deflate(roads,lanes),patternPaths:paths,bounds,reference,stats,stable:true,completeNetwork:true};
+  measure('sceneAndOrdering');
   if(preview){preview({style:'preview',completeNetwork:true,stable:true,bounds,reference,corridors:layout.corridors,stops:[]});await yielding();}
   return layout;
 }

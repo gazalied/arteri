@@ -1,0 +1,255 @@
+// Independent graph layout. Coordinates are schematic units, initially 100
+// projected metres per unit. Ribbon dimensions are defined in the same units.
+export const DESIGN_PITCH = 0.158;
+const stroke = 0.115;
+const margin = DESIGN_PITCH;
+const octant = Math.PI / 4;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sub = (a,b) => [a[0]-b[0], a[1]-b[1]];
+const dot = (a,b) => a[0]*b[0]+a[1]*b[1];
+const cross = (a,b) => a[0]*b[1]-a[1]*b[0];
+const magnitude = p => Math.hypot(...p);
+
+export function envelope(lanes) {
+  return (Math.max(1, lanes)-1)*DESIGN_PITCH + stroke + 2*margin;
+}
+
+function nearbyPairs(legs, anchors) {
+  const cells = new Map();
+  const candidates = [];
+  const size = 2.5;
+  for (const [id,leg] of legs.entries()) {
+    const a=anchors[leg.a], b=anchors[leg.b];
+    const expand=Math.min(4, leg.half+1.6);
+    const found=new Set();
+    const nx=Math.ceil(leg.length/size);
+    const added=new Set();
+    for (let i=0;i<=nx;i++) {
+      const x=(a[0]+(b[0]-a[0])*i/nx)/size;
+      const y=(a[1]+(b[1]-a[1])*i/nx)/size;
+      for(let j=Math.floor(x-expand/size);j<=Math.floor(x+expand/size);j++){
+        for(let k=Math.floor(y-expand/size);k<=Math.floor(y+expand/size);k++){
+          const key=j+':'+k;
+          if(added.has(key))continue;
+          added.add(key);
+          let bin=cells.get(key);
+          if(!bin)cells.set(key,bin=[]);
+          for(const other of bin)found.add(other);
+          bin.push(id);
+        }
+      }
+    }
+    for(const other of found){
+      const q=legs[other];
+      if(leg.road===q.road||leg.a===q.a||leg.a===q.b||leg.b===q.a||leg.b===q.b)continue;
+      if(Math.abs(dot(q.axis,leg.axis))<.92)continue;
+      const n=[-leg.axis[1],leg.axis[0]];
+      const u=sub(anchors[q.a],a),v=sub(anchors[q.b],a);
+      const p=dot(u,leg.axis),s=dot(v,leg.axis);
+      const start=Math.max(0,Math.min(p,s)), end=Math.min(leg.length,Math.max(p,s));
+      if(end-start<.24)continue;
+      const t=clamp((.5*(start+end)-p)/(s-p),0,1);
+      const sep=dot(u,n)*(1-t)+dot(v,n)*t, need=leg.half+q.half+.09;
+      // Keep intentional intersections and already distant corridors outside
+      // this clearance constraint. The latter allows local bounded solving.
+      if(dot(u,n)*dot(v,n)<-.02||Math.abs(sep)>need+1.25)continue;
+      candidates.push({i:id,j:other,t,f:.5*(start+end)/leg.length,n:sep<0?n.map(x=>-x):n,need});
+    }
+  }
+  return candidates;
+}
+
+export async function solveBundleGraph(roads, stops, lanes, yielding=async()=>{}) {
+  const start=performance.now(), anchors=[], byNode=new Map(), chains=[], legs=[], counts=[], importance=[];
+  const newPoint=p=>{anchors.push(p.slice());counts.push(0);importance.push(0);return anchors.length-1;};
+  const node=(key,p)=>{
+    if(!byNode.has(key))byNode.set(key,newPoint(p));
+    return byNode.get(key);
+  };
+  const radii=[];
+  for (const [i,c] of roads.entries()){
+    const ids=c.points.map((p,j)=>j===0?node(c.a,p):j===c.points.length-1?node(c.b,p):newPoint(p));
+    chains.push(ids);
+    const half=envelope(lanes[i].detailed.length)*.5;
+    const start=ids[0],end=ids.at(-1);
+    for(const id of [start,end]){
+      counts[id]++;
+      radii[id]=Math.max(radii[id]||0,half);
+    }
+    for(let j=1;j<ids.length;j++){
+      const a=ids[j-1],b=ids[j],d=sub(anchors[b],anchors[a]), length=magnitude(d);
+      if(length<.0001)throw Error('Two cartographic control points coincide.');
+      const axis=d.map(x=>x/length);
+      const theta=Math.atan2(d[1],d[0]), snap=Math.round(theta/octant)*octant;
+      const aligned=Math.abs(snap-theta)<.34&&length>.32;
+      const preferred=aligned?[Math.cos(snap),Math.sin(snap)]:axis;
+      legs.push({road:i,a,b,axis,length,half,preferred,aligned});
+    }
+  }
+  for(const stop of stops){
+    for(const p of stop.stations){
+      if(!byNode.has(p.node))continue;
+      const id=byNode.get(p.node);
+      importance[id]=Math.max(importance[id],stop.verified?3:stop.terminal?2:1);
+    }
+  }
+  const room=(id,half)=>counts[id]>2 ? 1.15*half+.17*(counts[id]-2) : importance[id] ? .32+half*.55 : half*.38;
+  for(const l of legs){
+    const want=room(l.a,Math.max(l.half,radii[l.a]||0))+room(l.b,Math.max(l.half,radii[l.b]||0));
+    // Allocate space near busy ports while respecting very short links.
+    l.min=Math.min(want,Math.max(.45,l.length*2.25+.28));
+  }
+  const pairs=nearbyPairs(legs,anchors), positions=anchors.map(p=>p.slice());
+  const gx=new Float64Array(anchors.length),gy=new Float64Array(anchors.length),weights=new Float64Array(anchors.length);
+  const impulse=(i,x,y,w)=>{gx[i]+=x*w;gy[i]+=y*w;weights[i]+=w;};
+  const at=(i,j,t)=>[positions[i][0]*(1-t)+positions[j][0]*t,positions[i][1]*(1-t)+positions[j][1]*t];
+  const deficit=pair=>{
+    const a=legs[pair.i],b=legs[pair.j];
+    return Math.max(0,pair.need-dot(sub(at(b.a,b.b,pair.t),at(a.a,a.b,pair.f)),pair.n));
+  };
+  const initialDeficit=pairs.reduce((n,p)=>n+deficit(p),0);
+  for(let round=0;round<30;round++){
+    gx.fill(0);gy.fill(0);weights.fill(0);
+    for(const [i,p] of anchors.entries()){
+      const d=sub(p,positions[i]);
+      impulse(i,...d,importance[i]?0.74+importance[i]*.14:.47);
+    }
+    for(const l of legs){
+      const {a,b,preferred,aligned}=l,d=sub(positions[b],positions[a]);
+      const advance=dot(d,preferred),normal=[-preferred[1],preferred[0]];
+      const push=Math.max(0,l.min-advance);
+      const turn=dot(d,normal)*(aligned?.49:.23);
+      const x=preferred[0]*push-normal[0]*turn,y=preferred[1]*push-normal[1]*turn;
+      impulse(a,-x,-y,1.08);impulse(b,x,y,1.08);
+    }
+    for(const p of pairs){
+      const shortage=deficit(p);
+      if(shortage<.001)continue;
+      const a=legs[p.i],b=legs[p.j], [x,y]=p.n.map(n=>n*shortage);
+      impulse(a.a,-x,-y,1.6*(1-p.f));impulse(a.b,-x,-y,1.6*p.f);
+      impulse(b.a,x,y,1.6*(1-p.t));impulse(b.b,x,y,1.6*p.t);
+    }
+    for(let i=0;i<positions.length;i++){
+      const p=positions[i], anchor=anchors[i], f=.62/weights[i];
+      const dx=p[0]+gx[i]*f-anchor[0],dy=p[1]+gy[i]*f-anchor[1];
+      const limit=importance[i]>=3?1.6:Math.min(3.4,1.6+(radii[i]||0));
+      const step=Math.min(1,limit/(Math.hypot(dx,dy)||1));
+      p[0]=anchor[0]+dx*step;p[1]=anchor[1]+dy*step;
+    }
+    if(round%5===4)await yielding();
+  }
+  const preserved=legs.every(l=>dot(sub(positions[l.b],positions[l.a]),l.axis)>.004);
+  // A highly conflicting solve can flip a short leg. Find a single step
+  // along the displacement field that preserves every original leg.
+  let damping=1;
+  if(!preserved){
+    for(const l of legs){
+      const ahead=dot(sub(positions[l.b],positions[l.a]),l.axis);
+      if(ahead<.004)damping=Math.min(damping,.88*l.length/(l.length-ahead));
+    }
+    for(const [i,p] of positions.entries()){
+      const a=anchors[i];
+      p[0]=a[0]+(p[0]-a[0])*damping;p[1]=a[1]+(p[1]-a[1])*damping;
+    }
+  }
+  const nodes=new Map([...byNode].map(([id,index])=>[id,positions[index]]));
+  const bounds=[Infinity,Infinity,-Infinity,-Infinity];
+  for(const [x,y] of positions){
+    bounds[0]=Math.min(bounds[0],x);bounds[1]=Math.min(bounds[1],y);
+    bounds[2]=Math.max(bounds[2],x);bounds[3]=Math.max(bounds[3],y);
+  }
+  return {
+    points:chains.map(ids=>ids.map(id=>positions[id])), nodes, bounds,
+    clearance:{pairs:pairs.length,before:initialDeficit,after:pairs.reduce((n,p)=>n+deficit(p),0),damping},
+    ms:performance.now()-start
+  };
+}
+
+function directionAt(roads,arc,arrive){
+  const p=roads[Math.abs(arc)-1]?.points;
+  if(!p)return [0,0];
+  if(arc>0)return arrive?sub(p.at(-1),p.at(-2)):sub(p[1],p[0]);
+  return arrive?sub(p[0],p[1]):sub(p.at(-2),p.at(-1));
+}
+
+// Compare service pairs at both ends of a shared path. An ambiguous
+// same-route variant casts no vote. Contradictory votes cost equally.
+export function orderByBranches(roads, lanes, paths, patterns) {
+  const next=new Map();
+  function set(route,arc,succ){
+    let group=next.get(arc);
+    if(!group)next.set(arc,group=new Map());
+    if(!group.has(route))group.set(route,succ);
+    else if(group.get(route)!==succ)group.set(route,0);
+  }
+  for(const pattern of patterns){
+    const arcs=paths[pattern.key]||[];
+    for(let k=1;k<arcs.length;k++){
+      const a=arcs[k-1],b=arcs[k],e=roads[Math.abs(a)-1],f=roads[Math.abs(b)-1];
+      if(!e||!f||Math.abs(a)===Math.abs(b)||(a>0?e.b:e.a)!==(b>0?f.a:f.b))continue;
+      set(pattern.route,a,b);set(pattern.route,-b,-a);
+    }
+  }
+  const verdict=(start,a,b)=>{
+    let arc=start;
+    for(let depth=0;depth<18;depth++){
+      const n=next.get(arc),u=n?.get(a),v=n?.get(b);
+      if(!u||!v)return 0;
+      if(u===v){arc=u;continue;}
+      const approach=directionAt(roads,arc,true);
+      const angle=k=>{const exit=directionAt(roads,k,false);return Math.atan2(cross(approach,exit),dot(approach,exit));};
+      const delta=angle(v)-angle(u);
+      return Math.abs(delta)>.08?Math.sign(delta):0;
+    }
+    return 0;
+  };
+  let preferences=0,unsatisfied=0,originalConflicts=0;
+  const ordered=lanes.map((row,i)=>{
+    const groups=row.detailed;
+    if(groups.length<2)return row;
+    const scores=groups.map(()=>new Int16Array(groups.length));
+    for(let a=0;a<groups.length;a++)for(let b=a+1;b<groups.length;b++){
+      let vote=0;
+      for(const x of groups[a])for(const y of groups[b]){
+        vote+=verdict(i+1,x,y)-verdict(-i-1,x,y);
+      }
+      scores[a][b]=vote;scores[b][a]=-vote;
+      preferences+=Math.abs(vote);
+      originalConflicts+=Math.max(0,-vote);
+    }
+    const result=[];
+    for(let a=0;a<groups.length;a++){
+      let loss=0;
+      for(const b of result)loss+=Math.max(0,-scores[a][b]);
+      let best=loss,slot=0;
+      for(let j=0;j<result.length;j++){
+        loss+=scores[a][result[j]];
+        if(loss<=best){slot=j+1;best=loss;}
+      }
+      result.splice(slot,0,a);
+    }
+    for(let a=0;a<result.length;a++)for(let b=a+1;b<result.length;b++){
+      unsatisfied+=Math.max(0,-scores[result[a]][result[b]]);
+    }
+    return {...row,detailed:result.map(j=>groups[j])};
+  });
+  return {ordered,preferences,unsatisfied,originalConflicts};
+}
+
+export function validateBundleScene(layout){
+  const nodes=new Map();
+  if(!layout.bounds.every(Number.isFinite)||!layout.corridors.length)throw Error('Empty bundle scene.');
+  for(const road of layout.corridors){
+    if(road.points.length<2||road.points.some(p=>!p.every(Number.isFinite)))throw Error('Invalid corridor geometry.');
+    for(let i=1;i<road.points.length;i++){
+      if(magnitude(sub(road.points[i],road.points[i-1]))<.0001)throw Error('Zero-length corridor leg.');
+    }
+    for(const [node,point] of [[road.a,road.points[0]],[road.b,road.points.at(-1)]]){
+      if(nodes.has(node)&&magnitude(sub(nodes.get(node),point))>1e-7)throw Error('Disconnected cartographic port.');
+      nodes.set(node,point);
+    }
+  }
+  for(const stop of layout.stops)for(const mark of stop.stations){
+    if(!nodes.has(mark.node)||mark.routes.some(route=>!stop.routes.includes(route)))throw Error('Invalid boarding marker.');
+  }
+}
