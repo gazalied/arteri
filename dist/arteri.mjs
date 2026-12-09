@@ -9,6 +9,9 @@ import {nearbyStopIndex} from './nearby.mjs';
 
 const $=id=>document.getElementById(id), number=n=>Number(n).toLocaleString('en-GB');
 const duration=ms=>ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(1)+' s';
+const bundleRenderer='bundle-v2';
+const rendererName=renderer=>renderer===bundleRenderer?'Bundle v2':'Classic';
+let requestedRenderer=new URL(location.href).searchParams.get('schematic')===bundleRenderer?bundleRenderer:'classic';
 const fmt='arteri-map', LEGACY=['arteri-0.1.0','arteri-0.0.2','arteri-0.0.3','arteri-0.0.4','arteri-0.0.5','arteri-0.0.6','arteri-0.0.7','arteri-0.0.8','arteri-0.0.9','arteri-0.0.10','arteri-0.0.11','arteri-0.0.12','arteri-0.0.13'], SVG='http://www.w3.org/2000/svg';
 const state={id:0,busy:false,list:'routes',mode:'diagram',laneMode:'detailed',grid:false,labels:true,hidden:new Set(),routes:new Map(),stops:new Map(),patterns:new Map(),nodeForStop:new Map(),focus:null,selection:null,layout:null,full:null,feed:null,basemap:null,fallback:false};
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
@@ -67,6 +70,21 @@ function updateBadge(){
 function diagramControls(){
   for(const b of document.querySelectorAll('[data-lanes]'))b.setAttribute('aria-pressed',String(state.laneMode===b.dataset.lanes));
   $('gridToggle').setAttribute('aria-pressed',String(state.grid));
+  $('rendererSelect').value=requestedRenderer;
+}
+function rendererStatus(){
+  const diagramMode=state.mode==='diagram',status=$('rendererStatus');
+  $('rendererControl').hidden=!diagramMode;
+  const active=state.layout?(state.layout.engine===bundleRenderer?bundleRenderer:'classic'):null;
+  let text='';
+  if(state.busy){
+    text='Building '+rendererName(requestedRenderer);
+    if(active&&active!==requestedRenderer)text+=' · Showing '+rendererName(active);
+  }else if(active&&active!==requestedRenderer){
+    text=state.rendererFallback?'Bundle v2 could not build · Showing Classic':'Showing '+rendererName(active);
+  }
+  if(status.textContent!==text)status.textContent=text;
+  status.hidden=!diagramMode||!text;
 }
 function scale(k){$('scale').textContent=!Number.isFinite(k)?'—':Math.round(k*100)+'%';}
 function mapOptions(){diagram.setOptions(diagramOptions());if(state.fallback)drawFallback.setOptions(diagramOptions(true));geo?.options(geoOptions());}
@@ -90,6 +108,7 @@ function resultState(){
   $('buildShown').disabled=state.busy;
   $('emptyMap').hidden=!!(state.mode==='geo'?state.feed:state.layout||state.preview);
   updateBadge();
+  rendererStatus();
   if(!$('emptyMap').hidden){$('emptyMap').querySelector('h2').textContent=state.busy?'Building your map':'Open a network';$('emptyMap').querySelector('p').textContent=state.busy?(state.feed?'Geographic view is available while the schematic builds.':'Reading stops and routes on your device.'):'Choose a GTFS ZIP to start.';}
   $('diagramKey').hidden=state.mode!=='diagram'||!state.layout;
   $('labelsToggle').hidden=false;
@@ -209,7 +228,6 @@ async function showMode(mode){
 function workerForJob(){
   if(worker)return worker;
   const url=new URL('./compile-worker.mjs',import.meta.url);
-  if(new URL(location.href).searchParams.get('schematic')==='bundle-v2')url.searchParams.set('schematic','bundle-v2');
   worker=new Worker(url,{type:'module'});
   worker.onmessage=({data})=>{
     if(state.id!==data.id)return;
@@ -225,6 +243,11 @@ function workerForJob(){
     }
     if(data.type==='layout'){
       const imported=state.pending.kind==='import';
+      if(state.pending.kind==='renderer'&&state.mode==='diagram'&&state.layout){
+        const snapshot=readView('diagram');
+        if(snapshot)viewTransfer={...snapshot,feed:state.feed};
+      }
+      state.rendererFallback=data.fallback;
       state.busy=false;setLayout(data.layout,state.pending.selected??null);field?.updateSettings();
       phase((data.fallback?'Map ready (classic fallback)':'Map ready')+' · '+number(data.layout.stats.routes)+' routes · '+(imported?'GTFS '+duration(state.parseMs)+' · ':'')+'layout '+duration(data.ms),'ready');resultState();
     }
@@ -253,7 +276,7 @@ function applyLayers(){
   if(!feed)throw Error('Keep at least one layer enabled.');
   const id=start('relayout');
   loadFeed(feed,layers.length===1&&layers[0].demo);
-  workerForJob().postMessage({type:'model',id,model:state.feed});
+  workerForJob().postMessage({type:'model',id,model:state.feed,renderer:requestedRenderer});
   state.workerHasFeed=true;
 }
 async function updateLayers(next,persist=true){
@@ -295,6 +318,8 @@ async function loadFile(file,base=false,isDemo=false){
       phase('Compiled map opened · '+number(saved.layout.stats.routes)+' routes','ready');
       void showMode('diagram');renderList();resultState();
       if(recompile)recompileVisible(!saved.layoutRoutes);
+      else if((saved.layout.engine===bundleRenderer)!==(requestedRenderer===bundleRenderer))
+        buildSchematic('renderer',saved.layoutRoutes??null);
       await persistLayers();return;
     }
     const feed=await parseLayer(file);
@@ -335,7 +360,7 @@ function validSave(project){
 function loadFeed(feed,example){
   if(feed.routes.some(r=>r.sourceColor&&r.diagramColor!==r.sourceColor))feed={...feed,routes:feed.routes.map(r=>({...r,diagramColor:r.sourceColor||r.diagramColor||r.color}))};
   viewTransfer=null;clearFlash();
-  state.feed=feed;state.layout=null;state.preview=false;state.full=null;state.sceneDetail=null;state.layoutRoutes=null;state.nodeForStop.clear();state.hidden=new Set();
+  state.feed=feed;state.layout=null;state.preview=false;state.full=null;state.sceneDetail=null;state.layoutRoutes=null;state.rendererFallback=false;state.nodeForStop.clear();state.hidden=new Set();
   state.routes=new Map(feed.routes.map(r=>[r.id,r]));state.stops=new Map(feed.stops.map(s=>[s.id,s]));state.patterns=new Map();
   state.nearby=nearbyStopIndex(feed.stops);
   for(const p of feed.patterns){if(!state.patterns.has(p.route))state.patterns.set(p.route,[]);state.patterns.get(p.route).push(p);}
@@ -362,8 +387,14 @@ function setLayout(layout,selection){
 function recompileVisible(all=false){
   const routes=state.feed?.routes.filter(r=>all||!state.hidden.has(r.id)).map(r=>r.id)||[];
   if(!routes.length)return;
-  const id=start('relayout',false,all?null:routes);
-  workerForJob().postMessage({type:state.workerHasFeed?'compile':'model',id,model:state.workerHasFeed?undefined:state.feed,routes});state.workerHasFeed=true;
+  buildSchematic('relayout',all?null:routes);
+}
+function buildSchematic(kind,routes){
+  if(!state.feed)return;
+  const id=start(kind,false,routes);
+  workerForJob().postMessage({type:state.workerHasFeed?'compile':'model',id,
+    model:state.workerHasFeed?undefined:state.feed,routes,renderer:requestedRenderer});
+  state.workerHasFeed=true;
 }
 function restoreIfSubset(){if(state.layoutRoutes&&state.full)setLayout(state.full,null);}
 function handleVisibility(){
@@ -665,6 +696,17 @@ for(const btn of document.querySelectorAll('[data-lanes]'))btn.onclick=()=>{
 $('gridToggle').onclick=()=>{
   state.grid=!state.grid;diagramControls();mapOptions();
   try{localStorage.setItem('arteri-grid',state.grid?'on':'off');}catch(_){}
+};
+$('rendererSelect').onchange=event=>{
+  requestedRenderer=event.target.value;
+  const url=new URL(location.href);
+  if(requestedRenderer===bundleRenderer)url.searchParams.set('schematic',bundleRenderer);
+  else url.searchParams.delete('schematic');
+  history.replaceState(history.state,'',url);
+  const routes=state.busy?state.pending.selected:state.layoutRoutes;
+  state.full=null;
+  state.rendererFallback=false;
+  buildSchematic('renderer',routes);
 };
 for(const btn of document.querySelectorAll('[data-list]'))btn.onclick=()=>{
   state.list=btn.dataset.list;for(const x of document.querySelectorAll('[data-list]'))x.setAttribute('aria-pressed',String(x===btn));

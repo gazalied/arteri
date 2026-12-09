@@ -39,14 +39,12 @@ async function fixture(page,f,engine,routeMinimum){
   return page.evaluate(()=>window.qaCompile);
 }
 async function desktop(browser){
-  const baseline=await begin(browser,{experimental:false});
-  const a=await fixture(baseline.page,feed,'legacy',200);
-  await baseline.page.screenshot({path:join(out,'arteri-desktop-baseline.png')});
-  assert.deepEqual(baseline.errors,[]);
-  await baseline.context.close();
-  const candidate=await begin(browser,{experimental:true});
-  const {page,context,errors}=candidate;
-  const b=await fixture(page,feed,'bundle-v2',200);
+  const {page,context,errors}=await begin(browser,{experimental:false});
+  const a=await fixture(page,feed,'legacy',200);
+  await page.screenshot({path:join(out,'arteri-desktop-baseline.png')});
+  await page.getByRole('combobox',{name:'Renderer'}).selectOption('bundle-v2');
+  await page.waitForFunction(()=>window.qaCompile?.engine==='bundle-v2',undefined,{timeout:85000});
+  const b=await page.evaluate(()=>window.qaCompile);
   assert.equal(a.routes,b.routes);
   const desktopJpeg=await page.screenshot({type:'jpeg',quality:55,path:join(out,'arteri-desktop-v2.jpg')});
   console.log('ARTERI_APP desktop-v2 '+desktopJpeg.toString('base64'));
@@ -78,6 +76,8 @@ async function desktop(browser){
 async function touch(browser){
   const {page,context,errors}=await begin(browser,{mobile:true,experimental:true});
   await fixture(page,'dist/demo.zip','bundle-v2',6);
+  const renderer=page.getByRole('combobox',{name:'Renderer'});
+  assert.equal(await renderer.inputValue(),'bundle-v2');
   await page.locator('#fieldSearch').tap();
   await page.locator('#entries .route-main').first().tap();
   await page.locator('#inspector').waitFor();
@@ -91,6 +91,14 @@ async function touch(browser){
   await pinch('touchEnd',0,0);
   const mobileJpeg=await page.screenshot({type:'jpeg',quality:55,path:join(out,'arteri-mobile-v2.jpg')});
   console.log('ARTERI_APP mobile-v2 '+mobileJpeg.toString('base64'));
+  await renderer.selectOption('classic');
+  await page.waitForFunction(()=>window.qaCompile?.engine==='legacy');
+  assert.equal(new URL(page.url()).searchParams.has('schematic'),false);
+  assert.ok(await page.locator('#inspector').isVisible());
+  await renderer.selectOption('bundle-v2');
+  await page.waitForFunction(()=>window.qaCompile?.engine==='bundle-v2');
+  assert.equal(new URL(page.url()).searchParams.get('schematic'),'bundle-v2');
+  assert.ok(await page.locator('#inspector').isVisible());
   await page.locator('#fileInput').setInputFiles('dist/demo.zip');
   await page.waitForFunction(()=>window.qaCompile?.routes>=14,undefined,{timeout:60000});
   assert.deepEqual(errors,[]);
@@ -98,7 +106,7 @@ async function touch(browser){
 }
 (async()=>{
   await mkdir(out,{recursive:true});
-  const browser=await chromium.launch({args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const browser=await chromium.launch({executablePath:process.env.ARTERI_CHROMIUM,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
     const result=await desktop(browser);
     await touch(browser);

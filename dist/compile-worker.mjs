@@ -20,7 +20,7 @@ self.onmessage=async({data})=>{
     if(!model)throw Error('Open a GTFS ZIP first.');
     if(version!==epoch)return;
     const then=performance.now(),selection=data.routes||model.routes.map(r=>r.id);
-    const requested=new URL(self.location.href).searchParams.get('schematic')==='bundle-v2';
+    const requested=data.renderer==='bundle-v2';
     const progress=stage=>send('progress',{stage});
     const yieldToWorker=async()=>{await turn();if(version!==epoch)throw Error('Cancelled');};
     const preview=layout=>send('preview',{layout});

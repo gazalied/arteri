@@ -105,9 +105,12 @@ dialog{padding:0;max-width:min(465px,calc(100% - 30px));border:1px solid var(--l
 .diagram-grid-btn svg{width:14px;height:14px}
 .diagram-grid-btn[aria-pressed=true]{color:var(--ink)}
 .diagram-switch button:hover,.diagram-grid-btn:hover{color:var(--accent)}
+.renderer-control{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 7px 0 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:var(--shadow);color:var(--muted);font-size:.875rem;pointer-events:auto}
+.renderer-control select{font:inherit;color:var(--ink);background:var(--panel);border:0;min-height:36px;max-width:100%;cursor:pointer}
 @media(max-width:600px){
   .diagram-switch button,.diagram-grid-btn{min-height:37px;padding-inline:8px}
   .diagram-grid-btn{min-height:45px}
+  .renderer-control select{min-height:43px}
   .map-badge{font-size:.80rem;padding:5px 7px}
 }
 

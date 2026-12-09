@@ -98,6 +98,14 @@
           <span>Grid</span>
         </button>
       </div>
+      <label class="renderer-control" id="rendererControl" for="rendererSelect">
+        <span>Renderer</span>
+        <select id="rendererSelect">
+          <option value="classic">Classic</option>
+          <option value="bundle-v2">Bundle v2 (experimental)</option>
+        </select>
+      </label>
+      <div id="rendererStatus" class="map-badge" role="status" hidden></div>
       <div class="map-badge" id="viewBadge">Schematic <span>·</span> Not to scale</div>
       <div id="notice" class="map-notice" role="status" hidden></div>
     </div>
