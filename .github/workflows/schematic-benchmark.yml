@@ -1,0 +1,95 @@
+name: Schematic benchmark
+on:
+  push:
+    branches: [urban-dev/schematic-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing regression suite
+        run: |
+          node tests/arteri.mjs
+          node tests/atlas.mjs
+          node tests/local-style.mjs
+          node tests/viewport.mjs
+          node tests/field.mjs
+      - name: Bundle layout fixtures
+        run: node tests/bundle-layout.mjs
+      - name: Exercise the bundled LOOM WebAssembly pipeline
+        run: |
+          mkdir -p tests/tmp/feed
+          unzip -q dist/loom/sample-gtfs.zip -d tests/tmp/feed
+          timeout 120 node tests/engine.cjs
+      - name: Fetch pinned public benchmark inputs
+        run: |
+          mkdir -p review/input review/output
+          fetch_zip() {
+            curl -4 --fail --location --retry 1 --connect-timeout 8 --max-time 24 "$1" -o "$2" && unzip -tq "$2"
+          }
+          fetch_zip https://files.mobilitydatabase.org/mdb-1909/mdb-1909-202611210041/mdb-1909-202611210041.zip review/input/transjakarta.zip ||
+            fetch_zip https://gtfs.transjakarta.co.id/files/file_gtfs.zip review/input/transjakarta.zip
+          fetch_zip https://files.mobilitydatabase.org/mdb-2642/mdb-2642-202611250003/mdb-2642-202611250003.zip review/input/portland.zip ||
+            fetch_zip https://gtfs.gptd.cadavl.com/GPTD/GTFS/GTFS_GPTD.zip review/input/portland.zip
+          sha256sum review/input/*.zip
+      - name: Compare real networks
+        run: |
+          status=0
+          node --expose-gc tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta || status=1
+          node --expose-gc tools/benchmark-schematic.mjs review/input/portland.zip review/output portland || status=1
+          exit "$status"
+      - name: Compare the LOOM browser port on the full TransJakarta input
+        run: |
+          mkdir -p tests/tmp/loom-small tests/tmp/feed
+          mv tests/tmp/feed tests/tmp/loom-small/input
+          mkdir -p tests/tmp/feed
+          unzip -q review/input/transjakarta.zip -d tests/tmp/feed
+          result=0
+          timeout --kill-after=4 45 node tests/engine.cjs || result=$?
+          echo "LOOM full-network exit: $result (124 means the fixed comparison budget expired)"
+      - name: Confirm production URL
+        run: |
+          if curl -fsSL --connect-timeout 9 --max-time 20 https://arteri.gazali-ed.chatgpt.site/ -o review/production.html; then grep -o '<title>[^<]*' review/production.html || true; fi
+          curl -sSL --connect-timeout 9 --max-time 20 -o /dev/null -w 'GitHub Pages HTTP %{http_code}\n' https://gazalied.github.io/arteri/
+      - name: Install Chromium for visual and interaction checks
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Check the original FDTJ map
+        run: |
+          if ! command -v pdftoppm >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils || true
+          fi
+          if curl -4 -fsSL --connect-timeout 8 --max-time 20 https://www.transportforjakarta.com/_files/ugd/3e64af_f9976c69025945459f94d9b494e463b4.pdf -o review/fdtj.pdf && command -v pdftoppm; then
+            pdfinfo review/fdtj.pdf | grep -E '^Title|^Pages|^Page size'
+            pdftoppm -scale-to 1100 -singlefile -x 255 -y 165 -W 360 -H 330 -jpeg review/fdtj.pdf review/fdtj-detail
+            echo "ARTERI_REFERENCE fdtj-downtown-detail $(base64 -w0 review/fdtj-detail.jpg)"
+          fi
+      - name: Rasterize actual layout comparisons
+        run: node tools/render-comparison.cjs review/output
+      - name: Open the application on desktop and touch viewports
+        run: |
+          python -m http.server 8133 --bind 127.0.0.1 --directory dist &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8133/ -o /dev/null
+          node tests/browser-schematic.cjs review/output review/input/transjakarta.zip
+      - name: Archive render evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arteri-schematic-evidence
+          path: review/output
+          if-no-files-found: ignore
+          retention-days: 14

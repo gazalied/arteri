@@ -8,7 +8,7 @@ const shared=(a,b)=>a.some(r=>b.includes(r));
 
 // A visual station never combines GTFS IDs or adds a transfer. Every mark
 // retains the route and original platform, even if its name is drawn once.
-export function stationInk(marks,plan,k,gap){
+export function stationInk(marks,plan,k,gap,individual=false){
   const byId=new Map(),labels=[],bars=[],pairs=[],taken=new Set(),platforms=new Map();
   const ground=n=>n.ground??n.pos;
   const lanes=m=>m.port?.arms??[];
@@ -36,6 +36,7 @@ export function stationInk(marks,plan,k,gap){
   const anchors=[];
   for(const groups of sameNames.values())for(const group of groups){
     const item=label(group,group[0].n.name);
+    if(individual)continue;
     const marks=group.flatMap(r=>r.list),axis=item.axis,n=perp(axis);
     const sameAxis=marks.filter(m=>Math.abs(dot(m.axis||axis,axis))>.89);
     const ordered=sameAxis.slice().sort((a,b)=>dot(a.p,n)-dot(b.p,n));
@@ -64,6 +65,7 @@ export function stationInk(marks,plan,k,gap){
       hub:group.some(r=>r.n.verified||r.list.some(m=>m.main))});
     if(group.length>1||group.some(r=>r.n.verified||r.list.some(m=>m.main)))for(const r of group)taken.add(r.n.id);
   }
+  if(individual)return {labels,bars,platforms,pairs};
   const pairCandidates=[],blocks=new Map();
   const cell=1,block=(x,y)=>x+':'+y;
   for(const r of rows){
@@ -143,7 +145,7 @@ export function segmentDistance(p,a,b){
 
 // Names get a set of candidate boxes, then slightly more room with a
 // leader. Small stops compete for space instead of failing a fixed quota.
-export function placeLocalNames(names,marks,bars,width,height,measure,occupied,blocked,overInk=()=>false){
+export function placeLocalNames(names,marks,bars,width,height,measure,occupied,blocked,overInk=()=>false,strict=false){
   const items=[];
   for(const {p:[x,y],radius:r,dim} of marks)if(!dim)occupied([x-r-1,y-r-1,x+r+1,y+r+1]);
   for(const bar of bars)for(let j=1;j<bar.points.length;j++){
@@ -167,7 +169,7 @@ export function placeLocalNames(names,marks,bars,width,height,measure,occupied,b
   for(const l of nameData){
     const [x,y]=l.p,[dx,dy]=l.axis,side=perp([dx,dy]);
     const vectors=[side,side.map(x=>-x),[1,0],[-1,0],[0,-1],[0,1],[.7,-.7],[-.7,-.7],[.7,.7],[-.7,.7]];
-    put:for(const avoidInk of [true,false]) for(const r of avoidInk?[8,14,21,31,43,59,76,96,118]:[8,14,21,31,43,59,76]){
+    put:for(const avoidInk of strict?[true]:[true,false]) for(const r of avoidInk?[8,14,21,31,43,59,76,96,118]:[8,14,21,31,43,59,76]){
       for(const [a,b] of vectors){
         const left=x+a*r-l.w*(1-a)*.5,top=y+b*r-l.h*(1-b)*.5,box=[left-2,top-2,left+l.w+2,top+l.h+2];
         if(box[0]<7||box[1]<10||box[2]>width-7||box[3]>height-9||blocked(box)||avoidInk&&overInk(box))continue;

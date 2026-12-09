@@ -20,7 +20,20 @@ self.onmessage=async({data})=>{
     if(!model)throw Error('Open a GTFS ZIP first.');
     if(version!==epoch)return;
     const then=performance.now(),selection=data.routes||model.routes.map(r=>r.id);
-    const layout=await compileAtlas(model,selection,stage=>send('progress',{stage}),async()=>{await turn();if(version!==epoch)throw Error('Cancelled');},layout=>send('preview',{layout}));
-    send('layout',{layout,ms:performance.now()-then});
+    const requested=new URL(self.location.href).searchParams.get('schematic')==='bundle-v2';
+    const progress=stage=>send('progress',{stage});
+    const yieldToWorker=async()=>{await turn();if(version!==epoch)throw Error('Cancelled');};
+    const preview=layout=>send('preview',{layout});
+    let layout,fallback=false;
+    if(requested){
+      try{layout=await compileAtlas(model,selection,progress,yieldToWorker,null,{engine:'bundle-v2'});}
+      catch(error){
+        if(version!==epoch)return;
+        fallback=true;
+        progress({name:'Use classic layout for this network',percent:78});
+      }
+    }
+    if(!layout)layout=await compileAtlas(model,selection,progress,yieldToWorker,preview);
+    send('layout',{layout,fallback,ms:performance.now()-then});
   }catch(err){send('error',{message:err.message||String(err)});}
 };

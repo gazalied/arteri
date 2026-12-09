@@ -65,7 +65,7 @@ function compactStations(layout,candidates,attention){
 }
 export function inkScene(layout,opt,w,h,cam,measure){
   const {routes,hidden,focus,stop,labels,dark}=opt,T=theme(dark);
-  const mode=opt.laneMode==='detailed'?'detailed':'compact';
+  const mode=opt.laneMode==='detailed'?'detailed':'compact',bundle=layout.engine==='bundle-v2';
   const visible=id=>!hidden.has(id),xform=p=>[p[0]*cam.k+cam.x,p[1]*cam.k+cam.y];
   const ratio=cam.ratio||1,overview=inRegionalView(layout,opt,ratio);
   const district=!!(layout.completeNetwork||layout.overview)&&!overview&&(ratio<6.4||cam.k<22)&&!opt.all;
@@ -78,7 +78,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
   const localStroke=4.11*paperScale;
   const separator=locality?1.56*paperScale:1.6;
   const gap=locality?localStroke+separator:mode==='detailed'?(overview?1.45:district?3.3:clamp(cam.k*.2,4.5,7.2)):clamp(cam.k*.20,3.2,7.2);
-  const tracks=plan&&locality?boardingTracks(layout):null;
+  const tracks=plan&&locality&&!bundle?boardingTracks(layout):null;
   const grid=opt.grid&&!opt.all?lattice(layout,cam,w,h):null;
   const roads=layout.corridors,pattern=opt.pattern,callIds=new Set(pattern||[]);
   const attention=!!opt.attention||!!focus||stop!=null,gray=contextInk(dark);
@@ -134,7 +134,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
         }
       }
       const line={segment,points,color,width,alpha:muted?contextOpacity.line:1,route:asRoute(members,focus),routes:members,
-        top:lit?2:0,side:signed,bend:c.rampTurn?Math.min(49,14+cam.k*.47):locality?Math.min(33,16*paperScale):12,estimate:isEstimate,casing:!muted&&(strokes.length===1||ratio>2),nodeA:c.a,nodeB:c.b};
+        top:lit?2:0,side:signed,bend:bundle?0:c.rampTurn?Math.min(49,14+cam.k*.47):locality?Math.min(33,16*paperScale):12,estimate:isEstimate,casing:!muted&&(strokes.length===1||ratio>2),nodeA:c.a,nodeB:c.b};
       lines.push(line);
       if(plan&&(!attention||lit)&&joinsFor?.length){
         let row=activeInk.get(segment);if(!row)activeInk.set(segment,row=[]);
@@ -176,7 +176,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
       if(overview&&!focused&&!isSelected&&!terminal&&!hub&&n.routes.length<3)continue;
       if(district&&!locality&&!focused&&!isSelected&&!terminal&&!hub&&n.routes.length<2)continue;
       const arrow=locality&&!m.central?m.arrow:null,radius=isSelected?5.6:arrow?3.2:main&&mode==='compact'?4.25:hub?3.3:2.5;
-      let point={...m,rank,main,hub,terminal,focused,selected:isSelected,radius,arrow,
+      let point={...m,rank,main,hub,terminal,focused,selected:isSelected,radius,arrow,tick:bundle&&locality&&!arrow&&!isSelected&&!hub,
         stroke:dim?gray:tint(r),alpha:dim?contextOpacity.stop:1,dim};
       const key=n.id+'|'+Math.round(p[0]*2)+':'+Math.round(p[1]*2);
       const previous=symbols.get(key);
@@ -221,7 +221,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
     }
   }
   stops.reverse();
-  const local=locality&&plan?stationInk(stops,plan,cam.k,gap):null;
+  const local=locality&&plan?stationInk(stops,plan,cam.k,gap,bundle):null;
   const bars=local?.bars.filter(bar=>bar.kind!=='nearby')??[];
   if(local)for(const [m,visual] of local.platforms)m.visual=visual;
   const joins=activeInk.size?joinJourneys(activeInk,joinsFor,locality?gap:0):[];
@@ -250,7 +250,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
     const inkHit=box=>visit(box,key=>inkCells.get(key)?.some(({a,b,pad})=>segmentHitsBox(a,b,box,pad)));
     if(local){
       const visibleNames=labels?local.labels:local.labels.filter(l=>l.ids.includes(stop));
-      texts.push(...placeLocalNames(visibleNames,stops,bars,w,h,measure,push,hit,inkHit));
+      texts.push(...placeLocalNames(visibleNames,stops,bars,w,h,measure,push,hit,inkHit,bundle));
     }else{
     for(const {p:[x,y],radius:r,dim} of stops)if(!dim)push([x-r-1,y-r-1,x+r+1,y+r+1]);
     const limit=clamp(Math.floor(w*h/(overview?32000:district?27000:14500)),12,90);
@@ -404,6 +404,7 @@ function pickArrows(candidates,calls,stops,texts,badges,color,w,h){
   }
   return chosen;
 }
+const stopTick=([x,y],[a,b])=>[[x-3*b,y+3*a],[x+3*b,y-3*a]];
 function bends(ps,radius=12){
   const out=[];
   for(let i=1;i<ps.length-1;i++){
@@ -573,7 +574,7 @@ export class DiagramView {
       for(const layer of layers)for(const {color,width,alpha,estimate,bend,paths} of layer.values()){
         ctx.beginPath();ctx.globalAlpha=alpha;ctx.setLineDash(estimate?[4,4]:[]);
         ctx.lineWidth=width;ctx.strokeStyle=color;
-        for(const points of paths)trace(ctx,points,this.layout.style!=null,false,bend);
+        for(const points of paths)trace(ctx,points,this.layout.style!=null&&bend!==0,false,bend);
         ctx.stroke();
       }
       ctx.setLineDash([]);ctx.globalAlpha=1;
@@ -586,7 +587,7 @@ export class DiagramView {
         ctx.strokeStyle=s.T.paper;ctx.lineWidth=bar.kind==='nearby'?8:10;ctx.stroke();
         ctx.strokeStyle=stationColor;ctx.lineWidth=bar.kind==='nearby'?5:7;ctx.stroke();
       }
-      for(const {p:source,radius,stroke,alpha,selected,hub,arrow,visual} of s.stops){
+      for(const {p:source,radius,stroke,alpha,selected,hub,arrow,visual,tick,axis} of s.stops){
         if(visual?.duplicate&&!selected)continue;
         const p=visual?.p??source;
         ctx.globalAlpha=alpha;
@@ -595,6 +596,10 @@ export class DiagramView {
           ctx.beginPath();ctx.arc(...p,selected?4.2:3.15,0,Math.PI*2);
           ctx.fillStyle=visual.role==='bar'?s.T.paper:stationColor;ctx.fill();
           ctx.strokeStyle=selected?'#db533b':visual.role==='bar'?stationColor:s.T.paper;ctx.lineWidth=1.4;ctx.stroke();continue;
+        }
+        if(tick){
+          trace(ctx,stopTick(p,axis),false);ctx.strokeStyle=s.T.paper;ctx.lineWidth=4.2;ctx.stroke();
+          ctx.strokeStyle=stroke;ctx.lineWidth=2.15;ctx.stroke();continue;
         }
         if(arrow){trace(ctx,boardingTriangle(p,arrow,radius),false);ctx.closePath();}
         else{ctx.beginPath();ctx.arc(...p,radius,0,Math.PI*2);}
@@ -693,7 +698,7 @@ export class DiagramView {
     const {T,lines,joins,stops,bars,texts,badges,arrows}=scene;
     const layers=[[],[],[]],ink=[[],[],[]];
     for(const l of [...lines,...joins]){
-      const d=pathD(l.points,true,l.bend),dash=l.estimate?' stroke-dasharray="4 4"':'',opacity=' opacity="'+l.alpha+'"';
+      const d=pathD(l.points,l.bend!==0,l.bend),dash=l.estimate?' stroke-dasharray="4 4"':'',opacity=' opacity="'+l.alpha+'"';
       if(l.casing!==false)layers[l.top].push('<path d="'+d+'" stroke="'+T.paper+'" stroke-width="'+(l.width+scene.separator)+'"'+dash+opacity+'/>');
       const side=l.side==null?'':' data-track="'+(l.side===0?'main':l.side>0?'forward':'reverse')+'"';
       ink[l.top].push('<path data-routes="'+ent(l.routes.join(' '))+'"'+side+' d="'+d+'" stroke="'+l.color+'" stroke-width="'+l.width+'"'+dash+opacity+'/>');
@@ -708,6 +713,11 @@ export class DiagramView {
       const geometry=arrow?'<path d="'+pathD(boardingTriangle(p,s.arrow,s.radius),false)+'Z"':
         '<circle cx="'+p[0].toFixed(2)+'" cy="'+p[1].toFixed(2)+'" r="'+(s.visual?3.15:s.radius)+'"';
       const id=ent((s.group?s.group.flatMap(i=>this.layout.stops[i].stopIds):s.node.stopIds).join(' ')),route=s.route?' data-route="'+ent(s.route)+'"':'';
+      if(s.tick){
+        const path=pathD(stopTick(p,s.axis),false);
+        return '<path d="'+path+'" stroke="'+T.paper+'" stroke-width="4.2"/><path data-stop="'+id+'"'+route+' d="'+path+'" stroke="'+s.stroke+
+          '" stroke-width="2.15" opacity="'+s.alpha+'"><title>'+ent(s.node.name)+'</title></path>';
+      }
       return geometry+' data-stop="'+id+'"'+route+' fill="'+(s.visual?.role==='opposite'?'#192128':T.paper)+'" stroke="'+
         (s.visual?s.visual.role==='bar'?'#192128':T.paper:s.stroke)+'" stroke-width="'+(s.hub?1.7:1.25)+'" opacity="'+
         (s.visual?.duplicate?0:s.alpha)+'"><title>'+ent(s.caption||s.node.name)+'</title></'+(arrow?'path':'circle')+'>';
