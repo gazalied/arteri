@@ -72,7 +72,8 @@ export function lanePlan(layout,mode='detailed',fullSpacing=false){
   const priority=layout.corridors.map((c,i)=>[i,c.routes.length]).sort((a,b)=>b[1]-a[1]);
   if(mode==='detailed')placeCorridorSlots(rows,pairs,nodes,movement,fullSpacing);
   else for(const [i] of priority)orient(i);
-  const junctions=fullSpacing&&mode==='detailed'?orderJunctionLanes(rows,nodes,pairs,movement):null;
+  const bundle=layout.engine==='bundle-v2';
+  const junctions=fullSpacing&&mode==='detailed'&&!bundle?orderJunctionLanes(rows,nodes,pairs,movement):null;
   const slot=(i,r)=>rows[i].fixed?.get(r)??(relative(i,r)+rows[i].bias);
   const ports=new Map();
   for(const [node,arms] of nodes){
@@ -95,25 +96,48 @@ export function lanePlan(layout,mode='detailed',fullSpacing=false){
     }
     ports.set(node,fixed);
   }
-  const result={rows,ports,slot,junctions};
+  const span=bundle?rows.map((row,i)=>Math.max(0,...row.routes.map(route=>Math.abs(slot(i,route))))):null;
+  const result={rows,ports,slot,junctions,bundle,span};
   cache.set(key,result);return result;
+}
+
+// All lanes of a turn share a center and angular samples. Limit the
+// radius using both incident legs and keep the innermost ribbon positive.
+export function ribbonTurn(a,p,b,offset,gap,span){
+  const enter=unit(minus(p,a)),leave=unit(minus(b,p));
+  const angle=Math.atan2(cross(enter,leave),dot(enter,leave));
+  if(Math.abs(angle)<.12||Math.abs(angle)>2.76)return null;
+  const tan=Math.tan(Math.abs(angle)/2),sign=Math.sign(angle);
+  const room=.40*Math.min(length(minus(p,a)),length(minus(b,p)))/tan;
+  const radius=Math.min(room,Math.max(gap*2.7,span+gap*1.55));
+  if(radius<=span+gap*.25)return null;
+  const tangent=add(p,times(enter,-radius*tan)),n=perp(enter);
+  const center=add(tangent,times(n,sign*radius));
+  const alpha=Math.atan2(-sign*n[1],-sign*n[0]),count=Math.ceil(Math.abs(angle)/.24);
+  const inside=radius-sign*offset;
+  return Array.from({length:count+1},(_,i)=>{
+    const at=alpha+angle*i/count;
+    return [center[0]+Math.cos(at)*inside,center[1]+Math.sin(at)*inside];
+  });
 }
 
 export function lanePoints(plan,i,route,points,gap){
   const row=plan.rows[i],offset=plan.slot(i,route)*gap;
   const start=plan.ports.get(row.n[0])?.get(route),end=plan.ports.get(row.n[1])?.get(route);
-  if(!offset&&!length(start?.offset||[0,0])&&!length(end?.offset||[0,0]))return points;
+  if(!plan.bundle&&!offset&&!length(start?.offset||[0,0])&&!length(end?.offset||[0,0]))return points;
   const p=points,last=p.length-1,n=[];
   for(let j=1;j<p.length;j++)n.push(perp(unit(minus(p[j],p[j-1]))));
   const output=[add(p[0],start?times(start.offset,gap):times(n[0],offset))];
   const padding=(p,q,port,delta)=>{
-    const room=plan.junctions&&port.degree>2?Math.max(13,Math.min(64,gap*(1.6+delta*1.75))):13;
+    const room=(plan.bundle||plan.junctions)&&port.degree>2?Math.max(13,Math.min(64,gap*(1.6+delta*1.75))):13;
     return Math.min(.44,room/(length(minus(q,p))||1));
   };
   const startDelta=length(minus(start?.offset||[0,0],times(n[0],plan.slot(i,route))));
   const endDelta=length(minus(end?.offset||[0,0],times(n.at(-1),plan.slot(i,route))));
   if(start&&startDelta>.14)output.push(add(between(p[0],p[1],padding(p[0],p[1],start,startDelta)),times(n[0],offset)));
   for(let j=1;j<last;j++){
+    const curve=plan.bundle?ribbonTurn(p[j-1],p[j],p[j+1],offset,gap,plan.span[i]*gap):null;
+    if(curve){output.push(...curve);continue;}
     const blend=unit(add(n[j-1],n[j]));
     output.push(add(p[j],times(blend,offset/Math.max(.43,dot(blend,n[j])))));
   }

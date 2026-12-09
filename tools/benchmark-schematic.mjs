@@ -17,7 +17,7 @@ const start=performance.now();
 const feed=makeNetwork(unzipTables(bytes,unzip),file);
 const allCounts=feed.counts;
 const imports=Math.round(performance.now()-start);
-const routeIds=feed.routes.filter(r=>key!=='portland'||[0,1,2].includes(Number(r.type))).map(r=>r.id);
+const routeIds=feed.routes.map(r=>r.id);
 assert.ok(routeIds.length);
 const options={routes:new Map(feed.routes.map(r=>[r.id,r])),hidden:new Set(),labels:true,grid:false,stop:null,focus:null,laneMode:'detailed'};
 const w=1200,h=840;
@@ -27,7 +27,7 @@ const locations=key==='transjakarta'?[
   ['sudirman-thamrin-monas',[106.823,-6.185],4.25],
   ['casablanca-karet',[106.8368,-6.221],3.65],
   ['csw-asean-blok-m',[106.8008,-6.2425],2.25],
-]:[['portland-central',[ -122.675,45.527],5.3]];
+]:[['portland-central',[-70.255,43.658],5.3]];
 const fit=scene=>Math.min((w-95)/(scene.bounds[2]-scene.bounds[0]),(h-95)/(scene.bounds[3]-scene.bounds[1]));
 const counts=new Set(routeIds);
 

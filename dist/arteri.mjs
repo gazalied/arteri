@@ -208,7 +208,9 @@ async function showMode(mode){
 }
 function workerForJob(){
   if(worker)return worker;
-  worker=new Worker(new URL('./compile-worker.mjs',import.meta.url),{type:'module'});
+  const url=new URL('./compile-worker.mjs',import.meta.url);
+  if(new URL(location.href).searchParams.get('schematic')==='bundle-v2')url.searchParams.set('schematic','bundle-v2');
+  worker=new Worker(url,{type:'module'});
   worker.onmessage=({data})=>{
     if(state.id!==data.id)return;
     if(data.type==='progress'){
@@ -224,7 +226,7 @@ function workerForJob(){
     if(data.type==='layout'){
       const imported=state.pending.kind==='import';
       state.busy=false;setLayout(data.layout,state.pending.selected??null);field?.updateSettings();
-      phase('Map ready · '+number(data.layout.stats.routes)+' routes · '+(imported?'GTFS '+duration(state.parseMs)+' · ':'')+'layout '+duration(data.ms),'ready');resultState();
+      phase((data.fallback?'Map ready (classic fallback)':'Map ready')+' · '+number(data.layout.stats.routes)+' routes · '+(imported?'GTFS '+duration(state.parseMs)+' · ':'')+'layout '+duration(data.ms),'ready');resultState();
     }
     if(data.type==='error')failed(data.message);
   };

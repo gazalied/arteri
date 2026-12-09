@@ -9,8 +9,8 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 22
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,27 +25,46 @@ jobs:
           node tests/local-style.mjs
           node tests/viewport.mjs
           node tests/field.mjs
+      - name: Bundle layout fixtures
+        run: node tests/bundle-layout.mjs
       - name: Exercise the bundled LOOM WebAssembly pipeline
         run: |
           mkdir -p tests/tmp/feed
           unzip -q dist/loom/sample-gtfs.zip -d tests/tmp/feed
           timeout 120 node tests/engine.cjs
-      - name: Fetch public benchmark inputs
+      - name: Fetch pinned public benchmark inputs
         run: |
           mkdir -p review/input review/output
-          curl --fail --location --retry 2 --max-time 75 https://gtfs.transjakarta.co.id/files/file_gtfs.zip -o review/input/transjakarta.zip
-          curl --fail --location --retry 2 --max-time 75 https://developer.trimet.org/schedule/gtfs.zip -o review/input/trimet.zip
+          fetch_zip() {
+            curl -4 --fail --location --retry 1 --connect-timeout 8 --max-time 24 "$1" -o "$2" && unzip -tq "$2"
+          }
+          fetch_zip https://files.mobilitydatabase.org/mdb-1909/mdb-1909-202611210041/mdb-1909-202611210041.zip review/input/transjakarta.zip ||
+            fetch_zip https://gtfs.transjakarta.co.id/files/file_gtfs.zip review/input/transjakarta.zip
+          fetch_zip https://files.mobilitydatabase.org/mdb-2642/mdb-2642-202611250003/mdb-2642-202611250003.zip review/input/portland.zip ||
+            fetch_zip https://gtfs.gptd.cadavl.com/GPTD/GTFS/GTFS_GPTD.zip review/input/portland.zip
           sha256sum review/input/*.zip
-          unzip -tq review/input/transjakarta.zip
       - name: Compare real networks
         run: |
-          if test -f tools/benchmark-schematic.mjs; then
-            node tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta
-            node tools/benchmark-schematic.mjs review/input/trimet.zip review/output portland
-          else
-            node tests/atlas.mjs review/input/transjakarta.zip
-            node tools/render-audit.mjs review/input/transjakarta.zip review/output
-          fi
+          node --expose-gc tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta
+          node --expose-gc tools/benchmark-schematic.mjs review/input/portland.zip review/output portland
+      - name: Confirm production URL
+        run: |
+          curl -fsSL --connect-timeout 9 --max-time 20 https://arteri.gazali-ed.chatgpt.site/ -o review/production.html
+          grep -o '<title>[^<]*' review/production.html
+          curl -sSL --connect-timeout 9 --max-time 20 -o /dev/null -w 'GitHub Pages HTTP %{http_code}\n' https://gazalied.github.io/arteri/
+      - name: Install Chromium for visual and interaction checks
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Rasterize actual layout comparisons
+        run: node tools/render-comparison.cjs review/output
+      - name: Open the application on desktop and touch viewports
+        run: |
+          python -m http.server 8133 --bind 127.0.0.1 --directory dist &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8133/ -o /dev/null
+          node tests/browser-schematic.cjs review/output review/input/transjakarta.zip
       - name: Archive render evidence
         if: always()
         uses: actions/upload-artifact@v4
