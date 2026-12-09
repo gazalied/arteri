@@ -16,6 +16,10 @@ const solved=await solveBundleGraph(nearby,[],[lanes(...base),lanes('other')]);
 assert.ok(solved.clearance.before>0&&solved.clearance.after<solved.clearance.before*.75);
 assert.deepEqual(solved.points,(await solveBundleGraph(nearby,[],[lanes(...base),lanes('other')])).points);
 assert.ok(solved.points[0][0][0]<solved.points[1][0][0]);
+const sameCoordinate=[road(0,1,[[0,0],[0,0]],['one']),road(1,2,[[0,0],[1,0]],['one'])];
+const ports=await solveBundleGraph(sameCoordinate,[],[lanes('one'),lanes('one')]);
+assert.equal(ports.clearance.seeded,1);
+assert.notDeepEqual(ports.nodes.get(0),ports.nodes.get(1));
 
 for(const end of [[100,100],[200,100],[0,100]]){
   const inner=ribbonTurn([0,0],[100,0],end,5,5,10),outer=ribbonTurn([0,0],[100,0],end,-5,5,10);

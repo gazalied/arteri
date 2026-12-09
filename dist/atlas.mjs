@@ -248,7 +248,7 @@ function corridors(graph,diagram,grid,pitch){
   // Geometry sometimes describes two very short road approaches between
   // exactly the same junctions. If the traces stay close throughout, there
   // is one passenger corridor here; roads which only cross never get here.
-  if(!grid)return out;
+  if(!grid)return out.filter(c=>c.a!==c.b||c.meters>.01);
   const pairs=new Map(),result=[];
   const covers=(a,b)=>a.every(p=>{
     for(let k=1;k<b.length;k++)if(projection(p,b[k-1],b[k]).d<=66**2)return true;

@@ -71,11 +71,33 @@ export async function solveBundleGraph(roads, stops, lanes, yielding=async()=>{}
     const ids=c.points.map((p,j)=>j===0?node(c.a,p):j===c.points.length-1?node(c.b,p):newPoint(p));
     chains.push(ids);
     const half=envelope(lanes[i].detailed.length)*.5;
-    const start=ids[0],end=ids.at(-1);
-    for(const id of [start,end]){
+    for(const id of [ids[0],ids.at(-1)]){
       counts[id]++;
       radii[id]=Math.max(radii[id]||0,half);
     }
+  }
+  // GTFS can describe distinct platform/port identities at the same
+  // coordinate. Seed a short approach along its neighboring street course
+  // without merging their IDs or moving the source stop coordinates.
+  const directions=new Map();
+  for(const ids of chains)for(let j=1;j<ids.length;j++){
+    const a=ids[j-1],b=ids[j],delta=sub(anchors[b],anchors[a]);
+    if(magnitude(delta)<.0001)continue;
+    if(!directions.has(a))directions.set(a,delta);
+    if(!directions.has(b))directions.set(b,delta.map(x=>-x));
+  }
+  let seeded=0;
+  for(const ids of chains)for(let j=1;j<ids.length;j++){
+    const a=ids[j-1],b=ids[j];
+    if(a===b)throw Error('A corridor repeats a control point without travel.');
+    if(magnitude(sub(anchors[b],anchors[a]))>=.0001)continue;
+    const hint=directions.get(b)||directions.get(a)||[1,0];
+    const step=.08/magnitude(hint),p=anchors[a];
+    anchors[b]=[p[0]+hint[0]*step,p[1]+hint[1]*step];
+    seeded++;
+  }
+  for(const [i,ids] of chains.entries()){
+    const half=envelope(lanes[i].detailed.length)*.5;
     for(let j=1;j<ids.length;j++){
       const a=ids[j-1],b=ids[j],d=sub(anchors[b],anchors[a]), length=magnitude(d);
       if(length<.0001)throw Error('Two cartographic control points coincide.');
@@ -160,7 +182,7 @@ export async function solveBundleGraph(roads, stops, lanes, yielding=async()=>{}
   }
   return {
     points:chains.map(ids=>ids.map(id=>positions[id])), nodes, bounds,
-    clearance:{pairs:pairs.length,before:initialDeficit,after:pairs.reduce((n,p)=>n+deficit(p),0),damping},
+    clearance:{pairs:pairs.length,seeded,before:initialDeficit,after:pairs.reduce((n,p)=>n+deficit(p),0),damping},
     ms:performance.now()-start
   };
 }

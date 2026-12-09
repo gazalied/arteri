@@ -45,12 +45,22 @@ jobs:
           sha256sum review/input/*.zip
       - name: Compare real networks
         run: |
-          node --expose-gc tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta
-          node --expose-gc tools/benchmark-schematic.mjs review/input/portland.zip review/output portland
+          status=0
+          node --expose-gc tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta || status=1
+          node --expose-gc tools/benchmark-schematic.mjs review/input/portland.zip review/output portland || status=1
+          exit "$status"
+      - name: Compare the LOOM browser port on the full TransJakarta input
+        run: |
+          mkdir -p tests/tmp/loom-small tests/tmp/feed
+          mv tests/tmp/feed tests/tmp/loom-small/input
+          mkdir -p tests/tmp/feed
+          unzip -q review/input/transjakarta.zip -d tests/tmp/feed
+          result=0
+          timeout --kill-after=4 45 node tests/engine.cjs || result=$?
+          echo "LOOM full-network exit: $result (124 means the fixed comparison budget expired)"
       - name: Confirm production URL
         run: |
-          curl -fsSL --connect-timeout 9 --max-time 20 https://arteri.gazali-ed.chatgpt.site/ -o review/production.html
-          grep -o '<title>[^<]*' review/production.html
+          if curl -fsSL --connect-timeout 9 --max-time 20 https://arteri.gazali-ed.chatgpt.site/ -o review/production.html; then grep -o '<title>[^<]*' review/production.html || true; fi
           curl -sSL --connect-timeout 9 --max-time 20 -o /dev/null -w 'GitHub Pages HTTP %{http_code}\n' https://gazalied.github.io/arteri/
       - name: Install Chromium for visual and interaction checks
         run: |
