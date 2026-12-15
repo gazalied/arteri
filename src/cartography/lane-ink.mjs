@@ -123,7 +123,7 @@ export function compileLaneSlots(layout){
 
 // All lanes of a turn share a center and angular samples. Limit the
 // radius using both incident legs and keep the innermost ribbon positive.
-export function ribbonTurn(a,p,b,offset,gap,span,compress=false){
+export function ribbonTurn(a,p,b,offset,gap,span,compress=false,audit=null){
   const enter=unit(minus(p,a)),leave=unit(minus(b,p));
   const angle=Math.atan2(cross(enter,leave),dot(enter,leave));
   if(Math.abs(angle)<.12||Math.abs(angle)>2.76)return null;
@@ -137,13 +137,14 @@ export function ribbonTurn(a,p,b,offset,gap,span,compress=false){
   const budget=Math.min(1,radius*.70/(span||1));
   const localOffset=radius<=span+gap*.25?offset*budget:offset;
   const inside=radius-sign*localOffset;
+  audit?.({angle,room,radius,span,offset,localOffset,innerRadius:inside,compressed:localOffset!==offset});
   return Array.from({length:count+1},(_,i)=>{
     const at=alpha+angle*i/count;
     return [center[0]+Math.cos(at)*inside,center[1]+Math.sin(at)*inside];
   });
 }
 
-export function lanePoints(plan,i,route,points,gap){
+export function lanePoints(plan,i,route,points,gap,audit=null){
   const row=plan.rows[i],offset=plan.slot(i,route)*gap;
   const start=plan.ports.get(row.n[0])?.get(route),end=plan.ports.get(row.n[1])?.get(route);
   if(!plan.bundle&&!offset&&!length(start?.offset||[0,0])&&!length(end?.offset||[0,0]))return points;
@@ -151,13 +152,22 @@ export function lanePoints(plan,i,route,points,gap){
   for(let j=1;j<p.length;j++)n.push(perp(unit(minus(p[j],p[j-1]))));
   const port=(end,port,point,other,normal)=>{
     const node=row.n[end];
-    if(!plan.production||!port?.through||plan.boarding.has(node))
-      return add(point,port?times(port.offset,gap):times(normal,offset));
+    if(!plan.production||!port?.through||plan.boarding.has(node)){
+      const shift=port?times(port.offset,gap):times(normal,offset);
+      audit?.({kind:'port',end,node,point,shift,lead:0,boarding:plan.boarding.has(node),arms:port?.through?.map(a=>a.key)});
+      return add(point,shift);
+    }
     const arm=index(i,end);
     const continues=port.arms.some(a=>a.key!==arm&&plan.movement.get(armPairKey(arm,a.key))?.has(route));
-    if(!continues)return add(point,times(normal,offset));
+    if(!continues){
+      const shift=times(normal,offset);
+      audit?.({kind:'port',end,node,point,shift,lead:0,boarding:false,arms:port.through.map(a=>a.key)});
+      return add(point,shift);
+    }
     const lead=Math.min(length(minus(other,point))*.28,gap*(arteriStyle.portMarginInPitches+plan.span[i]*.58));
-    return add(add(point,times(unit(minus(other,point)),lead)),times(normal,offset));
+    const shift=times(normal,offset),approach=times(unit(minus(other,point)),lead);
+    audit?.({kind:'port',end,node,point,shift,lead,approach,boarding:false,arms:port.through.map(a=>a.key)});
+    return add(add(point,approach),shift);
   };
   const output=[port(0,start,p[0],p[1],n[0])];
   const padding=(p,q,port,delta)=>{
@@ -168,10 +178,12 @@ export function lanePoints(plan,i,route,points,gap){
   const endDelta=length(minus(end?.offset||[0,0],times(n.at(-1),plan.slot(i,route))));
   if(start&&startDelta>.14&&(!plan.production||plan.boarding.has(row.n[0])))output.push(add(between(p[0],p[1],padding(p[0],p[1],start,startDelta)),times(n[0],offset)));
   for(let j=1;j<last;j++){
-    const curve=plan.bundle?ribbonTurn(p[j-1],p[j],p[j+1],offset,gap,plan.span[i]*gap,plan.production):null;
+    const curve=plan.bundle?ribbonTurn(p[j-1],p[j],p[j+1],offset,gap,plan.span[i]*gap,plan.production,audit?(record=>audit({kind:'turn',vertex:j,...record})):null):null;
     if(curve){output.push(...curve);continue;}
     const blend=unit(add(n[j-1],n[j]));
-    output.push(add(p[j],times(blend,offset/Math.max(.43,dot(blend,n[j])))));
+    const shift=times(blend,offset/Math.max(.43,dot(blend,n[j])));
+    audit?.({kind:'join-fallback',vertex:j,shift,offset});
+    output.push(add(p[j],shift));
   }
   if(end&&endDelta>.14&&(!plan.production||plan.boarding.has(row.n[1])))output.push(add(between(p[last],p[last-1],padding(p[last],p[last-1],end,endDelta)),times(n.at(-1),offset)));
   output.push(port(1,end,p[last],p[last-1],n.at(-1)));

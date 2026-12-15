@@ -73,3 +73,7 @@ The repository benchmark workflow downloads the snapshots, exercises the tests, 
 ## Targeted Engineering Assignment II
 
 The next development pass records the fixed-port connector experiment, final-ink measurements, CSW route-tracing tasks and geographic/schematic station checks. [Read the targeted benchmark report](benchmarks/targeted-ii/README.md).
+
+## Targeted Engineering III
+
+[Fixed-order final-envelope experiment, provenance audit and release decision](benchmarks/targeted-iii/README.md).

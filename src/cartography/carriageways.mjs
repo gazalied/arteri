@@ -43,7 +43,7 @@ export function throughTrails(graph){
 // A sustained second trace with a common service is often the other side of
 // a road. Join it to the same centreline, retaining its independent calls.
 // Two nearby streets serving different routes never qualify by proximity alone.
-export function unifyCarriageways(graph,step){
+export function unifyCarriageways(graph,step,audit=null){
   const {vertices}=graph,cell=Math.max(150,step*3),key=(x,y)=>x+':'+y;
   const trails=throughTrails(graph).filter(t=>!t.legs[0].estimate);
   for(const t of trails){
@@ -122,6 +122,8 @@ export function unifyCarriageways(graph,step){
   const out=edgeWriter();
   for(const e of graph.edges){
     const path=rewrites.get(e.i)||[e.a,e.b];
+    const vertices=audit?path.map(follow):null;
+    audit?.('carriageway-rewrite',{edge:e,vertices});
     for(let i=1;i<path.length;i++)out.add(follow(path[i-1]),follow(path[i]),e.routes,e.estimate);
   }
   return {...graph,edges:indexEdges(out.edges),anchored:remapAnchors(graph,follow),unifiedMeters:Math.round(sharedMeters)};

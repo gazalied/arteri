@@ -93,7 +93,7 @@ function stationNodes(network,stations,vertices,tolerance){
   return {at,point};
 }
 
-export async function passengerGraph(graph,places,patterns,info,step,report,yielding,guides=null){
+export async function passengerGraph(graph,places,patterns,info,step,report,yielding,guides=null,audit=null){
   const {vertices}=graph,networks=new Map(),byRoute=new Map(),byStop=new Map(),calls=new Map();
   const spans=new Map();
   for(const e of graph.edges){
@@ -175,6 +175,7 @@ export async function passengerGraph(graph,places,patterns,info,step,report,yiel
       const n=compiled.at.get(s.id);
       if(n!=null)keep(s.id,n,r,compiled.point.get(s.id));
     }
+    audit?.('passenger-route',{route:r,master,edges:compiled.edges});
     for(const e of compiled.edges){cover.add(e.a,e.b,[r],e.estimate);if(e.estimate)fallbackRoutes.add(r);}
     if((i+1)%32===0){report({name:'Connect routes in stop order',percent:58+Math.floor(17*(i+1)/info.routes.length),done:i+1,total:info.routes.length});await yielding();}
   }

@@ -78,19 +78,23 @@ function catalog(feed,geoms,selected){
   const sort=[...selected].filter(r=>coverage.has(r)).sort((a,b)=>service.get(b)-service.get(a)||coverage.get(b)-coverage.get(a)||first.get(a)-first.get(b));
   return {routes:sort,service,sharedStops,priority:new Map(sort.map((r,i)=>[r,i])),kind:new Map(sort.map(r=>[r,layer(byId.get(r))]))};
 }
-async function buildRoadGraph(geoms,info,step,report,yielding){
+async function buildRoadGraph(geoms,info,step,report,yielding,trace){
   const vertices=[],edges=new Map(),bins=new Map(),tracks=[],users=new Map();
   const cell=Math.max(step,90),byCell=(x,y,m)=>key(Math.floor(x/cell),Math.floor(y/cell))+m;
   const modes=new Map(['road','rail','tram','water'].map((m,i)=>[m,(i+1)*1e12]));
   let nextMode=5,joined=0,joinedRuns=0,observations=0;
+  let matchedLinks;
   const link=(a,b,r,estimate)=>{
     if(a===b)return;
+    matchedLinks?.push([a,b]);
     const l=Math.min(a,b),h=Math.max(a,b),code=l+10000000*h;
     let e=edges.get(code);
     if(!e){e={a:l,b:h,routes:new Set(),estimate};edges.set(code,e);}
     e.routes.add(r);
   };
+  const trackEvidence=trace?[]:null;
   for(const [progress,g] of geoms.entries()){
+    if(trace)matchedLinks=[];
     // Estimates from stops never create evidence for bundling.
     const pts=g.source?sample(simplify(g.points,7),step):g.points;
     const indices=new Array(pts.length),picked=new Array(pts.length),joinedAt=new Array(pts.length);
@@ -184,14 +188,16 @@ async function buildRoadGraph(geoms,info,step,report,yielding){
       const k=byCell(...p,mode),[tx,ty]=tangents[i];let group=bins.get(k);if(!group)bins.set(k,group=[]);
       group.push({id:indices[i],index:i,track:T,tx,ty,route:g.route});
     }
+    if(trackEvidence)trackEvidence.push({route:g.route,key:g.key,pattern:g.pattern,
+      links:matchedLinks,indices,source:!!g.source});
     tracks.push(indices);observations+=pts.length;
     if((progress+1)%36===0){report({name:'Match shared corridors',percent:14+Math.floor(47*(progress+1)/geoms.length),done:progress+1,total:geoms.length});await yielding();}
   }
   const routeOrder=(a,b)=>info.priority.get(a)-info.priority.get(b);
   const prepared=[...edges.values()].map((e,i)=>({...e,i,routes:[...e.routes].sort(routeOrder)}));
-  return {vertices,edges:prepared,observations,joined,joinedRuns};
+  return {vertices,edges:prepared,observations,joined,joinedRuns,trackEvidence};
 }
-function corridors(graph){
+function corridors(graph,trace){
   const {vertices,anchored}=graph,adj=new Map(),edges=[];
   for(const e of graph.edges){
     const routes=e.routes;
@@ -219,7 +225,7 @@ function corridors(graph){
       const simplified=simplify(raw,clamp(22+meters*.055,19,150));
       const line=simplified.length>1?simplified:[raw[0],raw.at(-1)];
       const points=line.map(unit);
-      return {a:ids[0],b:ids.at(-1),raw,points,routes:first.routes,estimate:first.estimate,meters};
+      return {a:ids[0],b:ids.at(-1),raw,points,routes:first.routes,estimate:first.estimate,meters,...(trace?{vertices:ids}:null)};
     };
     if(ids[0]===ids.at(-1)&&ids.length>3){const mid=Math.floor(ids.length/2);out.push(write(ids.slice(0,mid+1)),write(ids.slice(mid)));}
     else out.push(write(ids));
@@ -261,7 +267,7 @@ const deflate=(roads,lanes)=>roads.map(({a,b,points,routes,estimate,rampTurn},i)
 // Sub-grid links have no visible length. Contract the link in the graph as
 // well, so dropping it from the drawing cannot break a trip at that spot.
 // A crossing with no shared edge is never contracted.
-export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{profile=null,audit=null}={}){
+export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{profile=null,audit=null,trace=false}={}){
   let previous=performance.now();
   function measure(stage){
     const current=performance.now();
@@ -281,23 +287,27 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   const step=Math.max(34,g.reduce((n,p)=>n+(p.source?p.meters:0),0)/260000);
   report({name:'Match shared corridors',percent:14,done:0,total:g.length});
   await yielding();
-  const matched=await buildRoadGraph(g,info,step,report,yielding);
+  const matched=await buildRoadGraph(g,info,step,report,yielding,trace);
   measure('corridorMatch');
   audit?.('matched',matched);
   const groups=placeStops(feed,selected,origin);
   const complexes=stationGroups(groups),guides=tripGuides(feed.patterns,g,groups);
   report({name:'Connect routes in stop order',percent:58});
   await yielding();
-  const passenger=await passengerGraph(matched,groups,feed.patterns,info,step,report,yielding,guides);
+  const passenger=await passengerGraph(matched,groups,feed.patterns,info,step,report,yielding,guides,trace?audit:null);
   report({name:'Lay out the shared network',percent:78});
   await yielding();
   // Route fitting is local. A regional express must never pull neighbouring roads.
-  const carriageways=pruneUnservedEnds(unifyCarriageways({...passenger,pinned:new Set()},step));
+  if(trace)audit?.('passenger',passenger);
+  const unified=unifyCarriageways({...passenger,pinned:new Set()},step,trace?audit:null);
+  const carriageways=pruneUnservedEnds(unified);
+  if(trace)audit?.('carriageways',carriageways);
   const graph=settleJunctions(trimEndApproaches(passengerTopology(carriageways,groups),step));
   const laneOrder=(a,b)=>info.priority.get(a)-info.priority.get(b);
   for(const e of graph.edges)e.routes.sort(laneOrder);
   measure('passengerGraph');
-  const roads=corridors(graph);
+  if(trace)audit?.('topology',graph);
+  const roads=corridors(graph,trace);
   const bearings=boardingBearings(feed,groups,g,selected);
   const stops=locateStops(groups,graph,graph.vertices,bearings);
   const paths=patternPaths(feed.patterns,roads,stops,g,selected,guides);
@@ -307,6 +317,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   const slotInput={engine:'arteri-default',corridors:roads.map((road,i)=>({...road,lanes:lanes[i]})),patternPaths:paths,patternRoutes};
   audit?.('cartographic',slotInput);
   const reserves=laneReserves(slotInput);
+  audit?.('reserves',reserves);
   report({name:'Allocate room for service bundles',percent:85});
   await yielding();
   const drawn=await solveBundleGraph(roads,stops,lanes,yielding,reserves);

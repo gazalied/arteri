@@ -52,11 +52,10 @@ jobs:
           HASHES
       - name: Compare real networks
         run: |
-          git worktree add --detach "$RUNNER_TEMP/arteri-alpha" a2d7ace199236a650c478bba7563eff122942270
-          git worktree add --detach "$RUNNER_TEMP/arteri-pre-target" 7ace5a72a8168ce55bc62a2c054ce5f01115f163
-          export ARTERI_PRE_TARGET="$RUNNER_TEMP/arteri-pre-target"
           export ARTERI_AUDIT_COMMIT="$GITHUB_SHA"
-          export ARTERI_BASELINE="$RUNNER_TEMP/arteri-alpha"
+          export ARTERI_ENVELOPES=1
+          node tools/csw-provenance.mjs review/input/transjakarta.zip review/output/l13e-provenance.json
+          node tests/envelope-refinement.mjs
           status=0
           node --expose-gc tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta || status=1
           node --expose-gc tools/benchmark-schematic.mjs review/input/portland.zip review/output portland || status=1

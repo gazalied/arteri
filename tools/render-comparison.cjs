@@ -10,8 +10,10 @@ const out=process.argv[2];
     const page=await browser.newPage({viewport:{width:1500,height:1205}});
     for(const candidate of items.sort()){
       const id=candidate.slice(0,-14);
-      const versions=[['baseline','Alpha Classic'],['alpha-bundle','Alpha Bundle v2'],
-        ['pre-target','Pre-Beta candidate, 7ace5a7'],['candidate','Targeted II']];
+      const versions=files.has(id+'-envelope.svg')?
+        [['targeted-ii','Targeted II control'],['envelope','Targeted III experiment']]:
+        [['baseline','Alpha Classic'],['alpha-bundle','Alpha Bundle v2'],
+          ['pre-target','Pre-Beta candidate, 7ace5a7'],['candidate','Targeted II']];
       const panels=await Promise.all(versions.filter(([key])=>files.has(id+'-'+key+'.svg')).map(async ([key,label])=>{
         const svg=await readFile(join(out,id+'-'+key+'.svg'));
         return '<section><header>'+label+'</header><img src="data:image/svg+xml;base64,'+svg.toString('base64')+

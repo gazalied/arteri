@@ -74,19 +74,42 @@ async function exposeViews(page){
 
 async function desktop(browser){
   const {page,context,errors}=await begin(browser);
+  await exposeViews(page);
   const before=await page.evaluate(()=>window.qaCompile.id);
+  const started=performance.now();
   await page.locator('#baseInput').setInputFiles(feed);
   const compiled=await ready(page,200,before);
   assert.equal(compiled.routes,241);
+  await page.waitForFunction(()=>window.qaDiagram?.layout?.stats.routes===241&&window.qaDiagram?.scene?.lines.length>100);
+  const importToUsableMs=performance.now()-started;
   await page.screenshot({path:join(out,'desktop-overview.png')});
   await page.locator('#compactView').click();
   assert.equal(await page.locator('#compactView').getAttribute('aria-pressed'),'true');
   await page.locator('#detailedView').click();
+  const locality=await page.evaluate(async()=>{
+    const map=window.qaDiagram,original={...map.cam};
+    const center={x:5581.963205749719+(map.width-1200)/2,y:3214.5204385755087+(map.height-840)/2,k:53.333333333333336};
+    const measure=async cam=>{
+      if(map.frame)await new Promise(resolve=>requestAnimationFrame(resolve));
+      map.cam=cam;
+      return new Promise(resolve=>{
+        const request=window.requestAnimationFrame;
+        window.requestAnimationFrame=fn=>request.call(window,now=>{
+          const start=performance.now();fn(now);resolve(performance.now()-start);
+        });
+        try{map.draw();}finally{window.requestAnimationFrame=request;}
+      });
+    };
+    const firstCanvasWorkMs=await measure(center),pan=[];
+    for(let i=0;i<20;i++)pan.push(await measure({...center,x:center.x+(i*13%41)-20,y:center.y+(i*7%29)-14}));
+    await measure(original);
+    pan.sort((a,b)=>a-b);
+    return {viewport:[map.width,map.height],firstCanvasWorkMs,pan:{samples:pan.length,median:pan[9],p95:pan[18]}};
+  });
   await page.locator('#search').fill('1B');
   await page.locator('#entries .route-main').first().click();
   await page.locator('#inspector').waitFor();
   assert.equal(await page.evaluate(()=>window.qaCompile.id),compiled.id);
-  await exposeViews(page);
   await page.route('https://tiles.openfreemap.org/**',route=>route.abort());
   await page.locator('#geoTab').click();
   await page.waitForFunction(()=>Boolean(document.querySelector('#geographic canvas'))||!document.querySelector('#mapFallback').hidden);
@@ -159,7 +182,7 @@ async function desktop(browser){
   }
   assert.deepEqual(errors,[]);
   await context.close();
-  return {compiled,geographic};
+  return {compiled,importToUsableMs,locality,geographic};
 }
 
 async function touch(browser,realFeed){

@@ -1,0 +1,1496 @@
+{
+  "file": "transjakarta.zip",
+  "key": "transjakarta",
+  "hash": "6f0c4f9161f3e930efe72d0cefc205dcbcb5fd74d9b8f013a3343d23131fc297",
+  "allCounts": {
+    "routes": 241,
+    "stops": 7875,
+    "patterns": 691,
+    "trips": 694
+  },
+  "selectedRoutes": 241,
+  "imports": 585,
+  "node": "v24.24.0",
+  "baseline": null,
+  "alphaBundle": null,
+  "preTarget": null,
+  "candidate": {
+    "compileMs": 5628,
+    "profile": {
+      "corridorMatch": 1079.9,
+      "passengerGraph": 1847,
+      "patternGraph": 1204.6,
+      "layout": 533.5,
+      "ordering": 72.2,
+      "scene": 890.1
+    },
+    "maxRssMiB": 791,
+    "serializedBytes": 7505822,
+    "semantics": {
+      "passengerStops": 7875,
+      "unplaced": 0,
+      "attachedStops": 7875,
+      "missingRoutes": 0,
+      "patterns": 691,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": {
+      "pitch": 0.195,
+      "clearance": {
+        "pairs": 3186,
+        "seeded": 1,
+        "throughBands": 1925,
+        "expandedJunctions": 22,
+        "before": 1538.0996509409345,
+        "after": 562.1343914414437,
+        "dampedControls": 158,
+        "damping": 1
+      },
+      "ordering": {
+        "preferences": 27665,
+        "unsatisfied": 146,
+        "originalConflicts": 14134
+      },
+      "junctions": {
+        "before": 9360,
+        "after": 6479
+      }
+    },
+    "locations": {
+      "full-network": {
+        "visibleServices": 241,
+        "lines": 9037,
+        "stops": 122,
+        "labels": 31,
+        "segmentsUnder6px": 10227,
+        "bends": 1488,
+        "lengthPx": 24982,
+        "preferredAnglePercent": 54,
+        "parallelConflict": {
+          "pairs": 2,
+          "pixels": 34
+        },
+        "transitions": 0,
+        "frameMs": 47.1,
+        "finalInk": {
+          "crossings": 1662,
+          "connectorCrossings": 0,
+          "offsetCrossings": 1662,
+          "crossingsByAngle": [
+            40,
+            113,
+            516,
+            993
+          ],
+          "envelopePairs": 17432,
+          "shallowEnvelopePairs": 3073,
+          "unrelatedStationContacts": 0
+        }
+      },
+      "menteng-gondangdia": {
+        "visibleServices": 37,
+        "lines": 888,
+        "stops": 111,
+        "labels": 77,
+        "segmentsUnder6px": 0,
+        "bends": 18,
+        "lengthPx": 12786,
+        "preferredAnglePercent": 46,
+        "parallelConflict": {
+          "pairs": 8,
+          "pixels": 255
+        },
+        "transitions": 320,
+        "frameMs": 63,
+        "finalInk": {
+          "crossings": 448,
+          "connectorCrossings": 195,
+          "offsetCrossings": 253,
+          "crossingsByAngle": [
+            25,
+            51,
+            179,
+            193
+          ],
+          "envelopePairs": 1023,
+          "shallowEnvelopePairs": 217,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 189,
+          "independent": {
+            "crossings": 467,
+            "connectorCrossings": 214,
+            "offsetCrossings": 253,
+            "crossingsByAngle": [
+              41,
+              59,
+              178,
+              189
+            ],
+            "envelopePairs": 1027,
+            "shallowEnvelopePairs": 234,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 86.8,
+          "pan": 71
+        }
+      },
+      "bundaran-hi-tosari": {
+        "visibleServices": 43,
+        "lines": 539,
+        "stops": 64,
+        "labels": 42,
+        "segmentsUnder6px": 2,
+        "bends": 19,
+        "lengthPx": 9742,
+        "preferredAnglePercent": 40,
+        "parallelConflict": {
+          "pairs": 2,
+          "pixels": 25
+        },
+        "transitions": 150,
+        "frameMs": 32.6,
+        "finalInk": {
+          "crossings": 307,
+          "connectorCrossings": 118,
+          "offsetCrossings": 189,
+          "crossingsByAngle": [
+            8,
+            24,
+            98,
+            177
+          ],
+          "envelopePairs": 696,
+          "shallowEnvelopePairs": 132,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 73,
+          "independent": {
+            "crossings": 311,
+            "connectorCrossings": 122,
+            "offsetCrossings": 189,
+            "crossingsByAngle": [
+              9,
+              22,
+              104,
+              176
+            ],
+            "envelopePairs": 703,
+            "shallowEnvelopePairs": 142,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 34.6,
+          "pan": 21.7
+        }
+      },
+      "sudirman-thamrin-monas": {
+        "visibleServices": 58,
+        "lines": 1835,
+        "stops": 256,
+        "labels": 102,
+        "segmentsUnder6px": 9,
+        "bends": 63,
+        "lengthPx": 22892,
+        "preferredAnglePercent": 40,
+        "parallelConflict": {
+          "pairs": 21,
+          "pixels": 664
+        },
+        "transitions": 670,
+        "frameMs": 170.6,
+        "finalInk": {
+          "crossings": 2457,
+          "connectorCrossings": 1034,
+          "offsetCrossings": 1423,
+          "crossingsByAngle": [
+            118,
+            254,
+            904,
+            1181
+          ],
+          "envelopePairs": 5654,
+          "shallowEnvelopePairs": 990,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 403,
+          "independent": {
+            "crossings": 2552,
+            "connectorCrossings": 1129,
+            "offsetCrossings": 1423,
+            "crossingsByAngle": [
+              192,
+              279,
+              920,
+              1161
+            ],
+            "envelopePairs": 5683,
+            "shallowEnvelopePairs": 1070,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 215.3,
+          "pan": 112.3
+        }
+      },
+      "casablanca-karet": {
+        "visibleServices": 40,
+        "lines": 970,
+        "stops": 166,
+        "labels": 109,
+        "segmentsUnder6px": 1,
+        "bends": 19,
+        "lengthPx": 9221,
+        "preferredAnglePercent": 55,
+        "parallelConflict": {
+          "pairs": 1,
+          "pixels": 17
+        },
+        "transitions": 172,
+        "frameMs": 53.2,
+        "finalInk": {
+          "crossings": 310,
+          "connectorCrossings": 125,
+          "offsetCrossings": 185,
+          "crossingsByAngle": [
+            12,
+            32,
+            86,
+            180
+          ],
+          "envelopePairs": 645,
+          "shallowEnvelopePairs": 150,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 84,
+          "independent": {
+            "crossings": 312,
+            "connectorCrossings": 127,
+            "offsetCrossings": 185,
+            "crossingsByAngle": [
+              16,
+              34,
+              86,
+              176
+            ],
+            "envelopePairs": 648,
+            "shallowEnvelopePairs": 158,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 51.1,
+          "pan": 40.5
+        }
+      },
+      "csw-asean-blok-m": {
+        "visibleServices": 36,
+        "lines": 686,
+        "stops": 79,
+        "labels": 44,
+        "segmentsUnder6px": 1,
+        "bends": 33,
+        "lengthPx": 24239,
+        "preferredAnglePercent": 46,
+        "parallelConflict": {
+          "pairs": 46,
+          "pixels": 2144
+        },
+        "transitions": 259,
+        "frameMs": 85.9,
+        "finalInk": {
+          "crossings": 2358,
+          "connectorCrossings": 741,
+          "offsetCrossings": 1617,
+          "crossingsByAngle": [
+            114,
+            240,
+            842,
+            1162
+          ],
+          "envelopePairs": 4058,
+          "shallowEnvelopePairs": 854,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 161,
+          "independent": {
+            "crossings": 2391,
+            "connectorCrossings": 774,
+            "offsetCrossings": 1617,
+            "crossingsByAngle": [
+              128,
+              250,
+              866,
+              1147
+            ],
+            "envelopePairs": 4082,
+            "shallowEnvelopePairs": 872,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 37.3,
+          "pan": 44.6
+        }
+      },
+      "simpang-kuningan-mampang": {
+        "visibleServices": 31,
+        "lines": 616,
+        "stops": 34,
+        "labels": 21,
+        "segmentsUnder6px": 1,
+        "bends": 3,
+        "lengthPx": 7814,
+        "preferredAnglePercent": 23,
+        "parallelConflict": {
+          "pairs": 5,
+          "pixels": 148
+        },
+        "transitions": 143,
+        "frameMs": 31.2,
+        "finalInk": {
+          "crossings": 725,
+          "connectorCrossings": 157,
+          "offsetCrossings": 568,
+          "crossingsByAngle": [
+            19,
+            83,
+            258,
+            365
+          ],
+          "envelopePairs": 1291,
+          "shallowEnvelopePairs": 205,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 74,
+          "independent": {
+            "crossings": 725,
+            "connectorCrossings": 157,
+            "offsetCrossings": 568,
+            "crossingsByAngle": [
+              18,
+              91,
+              253,
+              363
+            ],
+            "envelopePairs": 1298,
+            "shallowEnvelopePairs": 216,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 32.6,
+          "pan": 22.2
+        }
+      },
+      "senen": {
+        "visibleServices": 34,
+        "lines": 852,
+        "stops": 87,
+        "labels": 65,
+        "segmentsUnder6px": 0,
+        "bends": 18,
+        "lengthPx": 13876,
+        "preferredAnglePercent": 42,
+        "parallelConflict": {
+          "pairs": 8,
+          "pixels": 419
+        },
+        "transitions": 336,
+        "frameMs": 153.5,
+        "finalInk": {
+          "crossings": 817,
+          "connectorCrossings": 294,
+          "offsetCrossings": 523,
+          "crossingsByAngle": [
+            31,
+            74,
+            289,
+            423
+          ],
+          "envelopePairs": 1701,
+          "shallowEnvelopePairs": 300,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 218,
+          "independent": {
+            "crossings": 832,
+            "connectorCrossings": 309,
+            "offsetCrossings": 523,
+            "crossingsByAngle": [
+              39,
+              79,
+              295,
+              419
+            ],
+            "envelopePairs": 1711,
+            "shallowEnvelopePairs": 325,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 60.4,
+          "pan": 46.9
+        }
+      },
+      "bundaran-senayan": {
+        "visibleServices": 23,
+        "lines": 185,
+        "stops": 21,
+        "labels": 10,
+        "segmentsUnder6px": 0,
+        "bends": 0,
+        "lengthPx": 3551,
+        "preferredAnglePercent": 79,
+        "parallelConflict": {
+          "pairs": 1,
+          "pixels": 247
+        },
+        "transitions": 31,
+        "frameMs": 16.6,
+        "finalInk": {
+          "crossings": 210,
+          "connectorCrossings": 62,
+          "offsetCrossings": 148,
+          "crossingsByAngle": [
+            8,
+            22,
+            129,
+            51
+          ],
+          "envelopePairs": 442,
+          "shallowEnvelopePairs": 95,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 15,
+          "independent": {
+            "crossings": 210,
+            "connectorCrossings": 62,
+            "offsetCrossings": 148,
+            "crossingsByAngle": [
+              7,
+              23,
+              129,
+              51
+            ],
+            "envelopePairs": 439,
+            "shallowEnvelopePairs": 96,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 16.5,
+          "pan": 11.3
+        }
+      },
+      "pengendapan-kahfi-ii": {
+        "visibleServices": 4,
+        "lines": 28,
+        "stops": 20,
+        "labels": 20,
+        "segmentsUnder6px": 0,
+        "bends": 3,
+        "lengthPx": 3816,
+        "preferredAnglePercent": 59,
+        "parallelConflict": {
+          "pairs": 1,
+          "pixels": 180
+        },
+        "transitions": 4,
+        "frameMs": 5.6,
+        "finalInk": {
+          "crossings": 0,
+          "connectorCrossings": 0,
+          "offsetCrossings": 0,
+          "crossingsByAngle": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "envelopePairs": 13,
+          "shallowEnvelopePairs": 9,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 3,
+          "independent": {
+            "crossings": 2,
+            "connectorCrossings": 2,
+            "offsetCrossings": 0,
+            "crossingsByAngle": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "envelopePairs": 14,
+            "shallowEnvelopePairs": 9,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 6.1,
+          "pan": 5.8
+        }
+      }
+    },
+    "envelopes": {
+      "primary": "csw-asean-blok-m",
+      "viewport": [
+        1200,
+        840
+      ],
+      "camera": {
+        "x": 5581.963205749719,
+        "y": 3214.5204385755087,
+        "k": 53.333333333333336,
+        "ratio": 44.91205863951142
+      },
+      "padding": 190,
+      "diagnostic": {
+        "trials": 64,
+        "regions": [
+          {
+            "box": [
+              739.86,
+              426.36,
+              1036.6399999999999,
+              723.14
+            ],
+            "guard": [
+              587.86,
+              274.36,
+              1188.6399999999999,
+              875.14
+            ],
+            "controls": 3,
+            "seedCrossings": 126,
+            "accepted": [
+              {
+                "control": "point:7898:1",
+                "changed": [
+                  7898
+                ],
+                "influenced": [
+                  7898,
+                  55,
+                  4371,
+                  5622,
+                  6950
+                ],
+                "stepPx": 24.7,
+                "before": {
+                  "crossings": 81,
+                  "inversions": 1,
+                  "shallow": 28,
+                  "contacts": 175,
+                  "depth": 176.05567544655264
+                },
+                "after": {
+                  "crossings": 72,
+                  "inversions": 1,
+                  "shallow": 24,
+                  "contacts": 170,
+                  "depth": 140.1515450778199
+                }
+              }
+            ]
+          },
+          {
+            "box": [
+              321.86,
+              217.36,
+              618.64,
+              514.14
+            ],
+            "guard": [
+              169.86,
+              65.36000000000001,
+              770.64,
+              666.14
+            ],
+            "controls": 0,
+            "seedCrossings": 232,
+            "accepted": []
+          },
+          {
+            "box": [
+              426.36,
+              321.86,
+              723.14,
+              618.64
+            ],
+            "guard": [
+              274.36,
+              169.86,
+              875.14,
+              770.64
+            ],
+            "controls": 0,
+            "seedCrossings": 169,
+            "accepted": []
+          },
+          {
+            "box": [
+              739.86,
+              530.86,
+              1036.6399999999999,
+              827.64
+            ],
+            "guard": [
+              587.86,
+              378.86,
+              1188.6399999999999,
+              979.64
+            ],
+            "controls": 4,
+            "seedCrossings": 149,
+            "accepted": [
+              {
+                "control": "point:7898:1",
+                "changed": [
+                  7898
+                ],
+                "influenced": [
+                  7898,
+                  55,
+                  4371,
+                  5622,
+                  6950
+                ],
+                "stepPx": 12.35,
+                "before": {
+                  "crossings": 72,
+                  "inversions": 1,
+                  "shallow": 24,
+                  "contacts": 170,
+                  "depth": 140.1515450778199
+                },
+                "after": {
+                  "crossings": 71,
+                  "inversions": 1,
+                  "shallow": 25,
+                  "contacts": 170,
+                  "depth": 146.79160461693078
+                }
+              },
+              {
+                "control": "node:22372",
+                "changed": [
+                  5623,
+                  5625,
+                  5626
+                ],
+                "influenced": [
+                  5623,
+                  5625,
+                  5626,
+                  5621,
+                  5624,
+                  5627,
+                  5628,
+                  6082
+                ],
+                "stepPx": 12.35,
+                "before": {
+                  "crossings": 25,
+                  "inversions": 1,
+                  "shallow": 7,
+                  "contacts": 82,
+                  "depth": 34.72654732099112
+                },
+                "after": {
+                  "crossings": 24,
+                  "inversions": 1,
+                  "shallow": 7,
+                  "contacts": 78,
+                  "depth": 34.72654732099112
+                }
+              }
+            ]
+          },
+          {
+            "box": [
+              635.36,
+              217.36,
+              932.14,
+              514.14
+            ],
+            "guard": [
+              483.36,
+              65.36000000000001,
+              1084.1399999999999,
+              666.14
+            ],
+            "controls": 0,
+            "seedCrossings": 76,
+            "accepted": []
+          },
+          {
+            "box": [
+              217.36,
+              217.36,
+              514.14,
+              514.14
+            ],
+            "guard": [
+              65.36000000000001,
+              65.36000000000001,
+              666.14,
+              666.14
+            ],
+            "controls": 0,
+            "seedCrossings": 65,
+            "accepted": []
+          },
+          {
+            "box": [
+              426.36,
+              217.36,
+              723.14,
+              514.14
+            ],
+            "guard": [
+              274.36,
+              65.36000000000001,
+              875.14,
+              666.14
+            ],
+            "controls": 0,
+            "seedCrossings": 143,
+            "accepted": []
+          }
+        ],
+        "adjustedCorridors": 4,
+        "maxDisplacement": 24.700000000000273,
+        "totalDisplacement": 49.4,
+        "solverMs": 490.7615969999997,
+        "changedPorts": 22
+      },
+      "fixedRibbonPairs": {
+        "pairs": 1437,
+        "before": 1612,
+        "after": 1600,
+        "haloBefore": {
+          "crossings": 2579,
+          "connectorCrossings": 776,
+          "offsetCrossings": 1803,
+          "crossingsByAngle": [
+            130,
+            271,
+            921,
+            1257
+          ],
+          "envelopePairs": 4527,
+          "shallowEnvelopePairs": 951,
+          "unrelatedStationContacts": 0
+        },
+        "haloAfter": {
+          "crossings": 2579,
+          "connectorCrossings": 787,
+          "offsetCrossings": 1792,
+          "crossingsByAngle": [
+            129,
+            272,
+            923,
+            1255
+          ],
+          "envelopePairs": 4521,
+          "shallowEnvelopePairs": 944,
+          "unrelatedStationContacts": 0
+        },
+        "outsideCropBefore": 194,
+        "outsideCropAfter": 194
+      },
+      "fixedMovements": {
+        "control": 319,
+        "common": 319,
+        "new": 0,
+        "connectorEventsBefore": 776,
+        "connectorEventsAfter": 787
+      },
+      "timings": {
+        "control": {
+          "freshLayoutPlanMs": 224.877246,
+          "pan": {
+            "samples": 20,
+            "median": 27.580085000001418,
+            "p95": 45.71136699999988
+          },
+          "selected": {
+            "samples": 5,
+            "median": 12.697286000000531,
+            "p95": 14.030644999998913
+          }
+        },
+        "treatment": {
+          "freshLayoutPlanMs": 132.75236399999994,
+          "pan": {
+            "samples": 20,
+            "median": 26.605617999999595,
+            "p95": 40.25064100000054
+          },
+          "selected": {
+            "samples": 5,
+            "median": 6.313631000000896,
+            "p95": 6.99715500000093
+          }
+        }
+      },
+      "through": {
+        "baselineThroughTurns": 10350,
+        "changed": 2,
+        "over20Before": 634,
+        "over20After": 634,
+        "largestIncreases": [
+          {
+            "arcs": [
+              56,
+              7899
+            ],
+            "before": 4.8926392969510495,
+            "after": 10.180414327243128
+          },
+          {
+            "arcs": [
+              -7899,
+              -56
+            ],
+            "before": 4.8926392969510495,
+            "after": 10.180414327243128
+          }
+        ]
+      },
+      "locations": {
+        "full-network": {
+          "before": {
+            "visibleServices": 241,
+            "lines": 9037,
+            "stops": 122,
+            "labels": 31,
+            "segmentsUnder6px": 10227,
+            "bends": 1488,
+            "lengthPx": 24982,
+            "preferredAnglePercent": 54,
+            "parallelConflict": {
+              "pairs": 2,
+              "pixels": 34
+            },
+            "transitions": 0,
+            "finalInk": {
+              "crossings": 1662,
+              "connectorCrossings": 0,
+              "offsetCrossings": 1662,
+              "crossingsByAngle": [
+                40,
+                113,
+                516,
+                993
+              ],
+              "envelopePairs": 17432,
+              "shallowEnvelopePairs": 3073,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 241,
+            "lines": 9037,
+            "stops": 122,
+            "labels": 31,
+            "segmentsUnder6px": 10227,
+            "bends": 1488,
+            "lengthPx": 24982,
+            "preferredAnglePercent": 54,
+            "parallelConflict": {
+              "pairs": 2,
+              "pixels": 34
+            },
+            "transitions": 0,
+            "finalInk": {
+              "crossings": 1662,
+              "connectorCrossings": 0,
+              "offsetCrossings": 1662,
+              "crossingsByAngle": [
+                40,
+                113,
+                516,
+                993
+              ],
+              "envelopePairs": 17431,
+              "shallowEnvelopePairs": 3077,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "menteng-gondangdia": {
+          "before": {
+            "visibleServices": 37,
+            "lines": 888,
+            "stops": 111,
+            "labels": 77,
+            "segmentsUnder6px": 0,
+            "bends": 18,
+            "lengthPx": 12786,
+            "preferredAnglePercent": 46,
+            "parallelConflict": {
+              "pairs": 8,
+              "pixels": 255
+            },
+            "transitions": 320,
+            "finalInk": {
+              "crossings": 448,
+              "connectorCrossings": 195,
+              "offsetCrossings": 253,
+              "crossingsByAngle": [
+                25,
+                51,
+                179,
+                193
+              ],
+              "envelopePairs": 1023,
+              "shallowEnvelopePairs": 217,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 37,
+            "lines": 888,
+            "stops": 111,
+            "labels": 77,
+            "segmentsUnder6px": 0,
+            "bends": 18,
+            "lengthPx": 12786,
+            "preferredAnglePercent": 46,
+            "parallelConflict": {
+              "pairs": 8,
+              "pixels": 255
+            },
+            "transitions": 320,
+            "finalInk": {
+              "crossings": 448,
+              "connectorCrossings": 195,
+              "offsetCrossings": 253,
+              "crossingsByAngle": [
+                25,
+                51,
+                179,
+                193
+              ],
+              "envelopePairs": 1023,
+              "shallowEnvelopePairs": 217,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "bundaran-hi-tosari": {
+          "before": {
+            "visibleServices": 43,
+            "lines": 539,
+            "stops": 64,
+            "labels": 42,
+            "segmentsUnder6px": 2,
+            "bends": 19,
+            "lengthPx": 9742,
+            "preferredAnglePercent": 40,
+            "parallelConflict": {
+              "pairs": 2,
+              "pixels": 25
+            },
+            "transitions": 150,
+            "finalInk": {
+              "crossings": 307,
+              "connectorCrossings": 118,
+              "offsetCrossings": 189,
+              "crossingsByAngle": [
+                8,
+                24,
+                98,
+                177
+              ],
+              "envelopePairs": 696,
+              "shallowEnvelopePairs": 132,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 43,
+            "lines": 539,
+            "stops": 64,
+            "labels": 42,
+            "segmentsUnder6px": 2,
+            "bends": 19,
+            "lengthPx": 9742,
+            "preferredAnglePercent": 40,
+            "parallelConflict": {
+              "pairs": 2,
+              "pixels": 25
+            },
+            "transitions": 150,
+            "finalInk": {
+              "crossings": 307,
+              "connectorCrossings": 118,
+              "offsetCrossings": 189,
+              "crossingsByAngle": [
+                8,
+                24,
+                98,
+                177
+              ],
+              "envelopePairs": 696,
+              "shallowEnvelopePairs": 132,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "sudirman-thamrin-monas": {
+          "before": {
+            "visibleServices": 58,
+            "lines": 1835,
+            "stops": 256,
+            "labels": 102,
+            "segmentsUnder6px": 9,
+            "bends": 63,
+            "lengthPx": 22892,
+            "preferredAnglePercent": 40,
+            "parallelConflict": {
+              "pairs": 21,
+              "pixels": 664
+            },
+            "transitions": 670,
+            "finalInk": {
+              "crossings": 2457,
+              "connectorCrossings": 1034,
+              "offsetCrossings": 1423,
+              "crossingsByAngle": [
+                118,
+                254,
+                904,
+                1181
+              ],
+              "envelopePairs": 5654,
+              "shallowEnvelopePairs": 990,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 58,
+            "lines": 1835,
+            "stops": 256,
+            "labels": 102,
+            "segmentsUnder6px": 9,
+            "bends": 63,
+            "lengthPx": 22892,
+            "preferredAnglePercent": 40,
+            "parallelConflict": {
+              "pairs": 21,
+              "pixels": 664
+            },
+            "transitions": 670,
+            "finalInk": {
+              "crossings": 2457,
+              "connectorCrossings": 1034,
+              "offsetCrossings": 1423,
+              "crossingsByAngle": [
+                118,
+                254,
+                904,
+                1181
+              ],
+              "envelopePairs": 5654,
+              "shallowEnvelopePairs": 990,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "casablanca-karet": {
+          "before": {
+            "visibleServices": 40,
+            "lines": 970,
+            "stops": 166,
+            "labels": 109,
+            "segmentsUnder6px": 1,
+            "bends": 19,
+            "lengthPx": 9221,
+            "preferredAnglePercent": 55,
+            "parallelConflict": {
+              "pairs": 1,
+              "pixels": 17
+            },
+            "transitions": 172,
+            "finalInk": {
+              "crossings": 310,
+              "connectorCrossings": 125,
+              "offsetCrossings": 185,
+              "crossingsByAngle": [
+                12,
+                32,
+                86,
+                180
+              ],
+              "envelopePairs": 645,
+              "shallowEnvelopePairs": 150,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 40,
+            "lines": 970,
+            "stops": 166,
+            "labels": 109,
+            "segmentsUnder6px": 1,
+            "bends": 19,
+            "lengthPx": 9221,
+            "preferredAnglePercent": 55,
+            "parallelConflict": {
+              "pairs": 1,
+              "pixels": 17
+            },
+            "transitions": 172,
+            "finalInk": {
+              "crossings": 310,
+              "connectorCrossings": 125,
+              "offsetCrossings": 185,
+              "crossingsByAngle": [
+                12,
+                32,
+                86,
+                180
+              ],
+              "envelopePairs": 645,
+              "shallowEnvelopePairs": 150,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "csw-asean-blok-m": {
+          "before": {
+            "visibleServices": 36,
+            "lines": 686,
+            "stops": 79,
+            "labels": 44,
+            "segmentsUnder6px": 1,
+            "bends": 33,
+            "lengthPx": 24239,
+            "preferredAnglePercent": 46,
+            "parallelConflict": {
+              "pairs": 46,
+              "pixels": 2144
+            },
+            "transitions": 259,
+            "finalInk": {
+              "crossings": 2358,
+              "connectorCrossings": 741,
+              "offsetCrossings": 1617,
+              "crossingsByAngle": [
+                114,
+                240,
+                842,
+                1162
+              ],
+              "envelopePairs": 4058,
+              "shallowEnvelopePairs": 854,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 36,
+            "lines": 686,
+            "stops": 79,
+            "labels": 44,
+            "segmentsUnder6px": 1,
+            "bends": 33,
+            "lengthPx": 24262,
+            "preferredAnglePercent": 46,
+            "parallelConflict": {
+              "pairs": 46,
+              "pixels": 2154
+            },
+            "transitions": 259,
+            "finalInk": {
+              "crossings": 2358,
+              "connectorCrossings": 752,
+              "offsetCrossings": 1606,
+              "crossingsByAngle": [
+                113,
+                241,
+                844,
+                1160
+              ],
+              "envelopePairs": 4052,
+              "shallowEnvelopePairs": 847,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "simpang-kuningan-mampang": {
+          "before": {
+            "visibleServices": 31,
+            "lines": 616,
+            "stops": 34,
+            "labels": 21,
+            "segmentsUnder6px": 1,
+            "bends": 3,
+            "lengthPx": 7814,
+            "preferredAnglePercent": 23,
+            "parallelConflict": {
+              "pairs": 5,
+              "pixels": 148
+            },
+            "transitions": 143,
+            "finalInk": {
+              "crossings": 725,
+              "connectorCrossings": 157,
+              "offsetCrossings": 568,
+              "crossingsByAngle": [
+                19,
+                83,
+                258,
+                365
+              ],
+              "envelopePairs": 1291,
+              "shallowEnvelopePairs": 205,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 31,
+            "lines": 616,
+            "stops": 34,
+            "labels": 21,
+            "segmentsUnder6px": 1,
+            "bends": 3,
+            "lengthPx": 7814,
+            "preferredAnglePercent": 23,
+            "parallelConflict": {
+              "pairs": 5,
+              "pixels": 148
+            },
+            "transitions": 143,
+            "finalInk": {
+              "crossings": 725,
+              "connectorCrossings": 157,
+              "offsetCrossings": 568,
+              "crossingsByAngle": [
+                19,
+                83,
+                258,
+                365
+              ],
+              "envelopePairs": 1291,
+              "shallowEnvelopePairs": 205,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "senen": {
+          "before": {
+            "visibleServices": 34,
+            "lines": 852,
+            "stops": 87,
+            "labels": 65,
+            "segmentsUnder6px": 0,
+            "bends": 18,
+            "lengthPx": 13876,
+            "preferredAnglePercent": 42,
+            "parallelConflict": {
+              "pairs": 8,
+              "pixels": 419
+            },
+            "transitions": 336,
+            "finalInk": {
+              "crossings": 817,
+              "connectorCrossings": 294,
+              "offsetCrossings": 523,
+              "crossingsByAngle": [
+                31,
+                74,
+                289,
+                423
+              ],
+              "envelopePairs": 1701,
+              "shallowEnvelopePairs": 300,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 34,
+            "lines": 852,
+            "stops": 87,
+            "labels": 65,
+            "segmentsUnder6px": 0,
+            "bends": 18,
+            "lengthPx": 13876,
+            "preferredAnglePercent": 42,
+            "parallelConflict": {
+              "pairs": 8,
+              "pixels": 419
+            },
+            "transitions": 336,
+            "finalInk": {
+              "crossings": 817,
+              "connectorCrossings": 294,
+              "offsetCrossings": 523,
+              "crossingsByAngle": [
+                31,
+                74,
+                289,
+                423
+              ],
+              "envelopePairs": 1701,
+              "shallowEnvelopePairs": 300,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "bundaran-senayan": {
+          "before": {
+            "visibleServices": 23,
+            "lines": 185,
+            "stops": 21,
+            "labels": 10,
+            "segmentsUnder6px": 0,
+            "bends": 0,
+            "lengthPx": 3551,
+            "preferredAnglePercent": 79,
+            "parallelConflict": {
+              "pairs": 1,
+              "pixels": 247
+            },
+            "transitions": 31,
+            "finalInk": {
+              "crossings": 210,
+              "connectorCrossings": 62,
+              "offsetCrossings": 148,
+              "crossingsByAngle": [
+                8,
+                22,
+                129,
+                51
+              ],
+              "envelopePairs": 442,
+              "shallowEnvelopePairs": 95,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 23,
+            "lines": 185,
+            "stops": 21,
+            "labels": 10,
+            "segmentsUnder6px": 0,
+            "bends": 0,
+            "lengthPx": 3551,
+            "preferredAnglePercent": 79,
+            "parallelConflict": {
+              "pairs": 1,
+              "pixels": 247
+            },
+            "transitions": 31,
+            "finalInk": {
+              "crossings": 210,
+              "connectorCrossings": 62,
+              "offsetCrossings": 148,
+              "crossingsByAngle": [
+                8,
+                22,
+                129,
+                51
+              ],
+              "envelopePairs": 442,
+              "shallowEnvelopePairs": 95,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "pengendapan-kahfi-ii": {
+          "before": {
+            "visibleServices": 4,
+            "lines": 28,
+            "stops": 20,
+            "labels": 20,
+            "segmentsUnder6px": 0,
+            "bends": 3,
+            "lengthPx": 3816,
+            "preferredAnglePercent": 59,
+            "parallelConflict": {
+              "pairs": 1,
+              "pixels": 180
+            },
+            "transitions": 4,
+            "finalInk": {
+              "crossings": 0,
+              "connectorCrossings": 0,
+              "offsetCrossings": 0,
+              "crossingsByAngle": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "envelopePairs": 13,
+              "shallowEnvelopePairs": 9,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 4,
+            "lines": 28,
+            "stops": 20,
+            "labels": 20,
+            "segmentsUnder6px": 0,
+            "bends": 3,
+            "lengthPx": 3816,
+            "preferredAnglePercent": 59,
+            "parallelConflict": {
+              "pairs": 1,
+              "pixels": 180
+            },
+            "transitions": 4,
+            "finalInk": {
+              "crossings": 0,
+              "connectorCrossings": 0,
+              "offsetCrossings": 0,
+              "crossingsByAngle": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "envelopePairs": 13,
+              "shallowEnvelopePairs": 9,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        }
+      }
+    }
+  }
+}
