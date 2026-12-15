@@ -56,6 +56,22 @@ async function openExport(page){
   if(!await page.locator('#exportMenu').evaluate(e=>e.open))await page.locator('#exportMenu summary').click();
 }
 
+async function exposeViews(page){
+  await page.evaluate(async()=>{
+    const [{GeographicView},{DiagramView}]=await Promise.all([import('./maps/geographic.mjs'),import('./maps/diagram.mjs')]);
+    const open=GeographicView.prototype.open,draw=DiagramView.prototype.draw;
+    GeographicView.prototype.open=async function(){
+      const result=await open.call(this);
+      window.qaMap=this.map;window.qaGeo=this;
+      return result;
+    };
+    DiagramView.prototype.draw=function(){
+      if(this.canvas.id==='schematic')window.qaDiagram=this;
+      return draw.call(this);
+    };
+  });
+}
+
 async function desktop(browser){
   const {page,context,errors}=await begin(browser);
   const before=await page.evaluate(()=>window.qaCompile.id);
@@ -70,15 +86,8 @@ async function desktop(browser){
   await page.locator('#entries .route-main').first().click();
   await page.locator('#inspector').waitFor();
   assert.equal(await page.evaluate(()=>window.qaCompile.id),compiled.id);
-  await page.evaluate(async()=>{
-    const {GeographicView}=await import('./maps/geographic.mjs');
-    const open=GeographicView.prototype.open;
-    GeographicView.prototype.open=async function(){
-      const result=await open.call(this);
-      window.qaMap=this.map;
-      return result;
-    };
-  });
+  await exposeViews(page);
+  await page.route('https://tiles.openfreemap.org/**',route=>route.abort());
   await page.locator('#geoTab').click();
   await page.waitForFunction(()=>Boolean(document.querySelector('#geographic canvas'))||!document.querySelector('#mapFallback').hidden);
   const geographic=await page.locator('#geographic').isVisible()?'MapLibre':'Canvas fallback';
@@ -88,18 +97,42 @@ async function desktop(browser){
   assert.match(station,/K-L-M/);
   assert.match(station,/spread of mapped boarding points/i);
   if(geographic==='MapLibre'){
-    await page.waitForFunction(()=>{const m=window.qaMap;
-      return m?.getLayer('arteri-station-extents')&&m.getZoom()>=17.49&&
-        m.queryRenderedFeatures({layers:['arteri-station-extents']}).some(r=>r.properties.station==='H00023P');
-    },undefined,{timeout:12000}).catch(async error=>{throw Error(error.message+' / '+JSON.stringify(await page.evaluate(()=>{
-      const m=window.qaMap;return {layers:m?.getStyle()?.layers.map(x=>x.id),center:m?.getCenter(),zoom:m?.getZoom(),
-        stations:m?.getSource('arteri-stations')?m.querySourceFeatures('arteri-stations').length:null};
-    })));});
+    await page.waitForFunction(()=>window.qaMap?.getZoom()>=17.49&&window.qaGeo?.symbols.some(r=>r.id==='H00023P'),
+      undefined,{timeout:12000});
+    const symbol=await page.evaluate(()=>window.qaGeo.symbols.find(s=>s.id==='H00023P'));
+    assert.deepEqual([...symbol.stopIds].sort(),['G00693','G00694','G00695','G00696']);
+    assert.equal(symbol.dots.length+symbol.overflow,new Set(symbol.services).size);
+    assert.ok(symbol.dots.length>0);
+    assert.deepEqual(await page.evaluate(({at})=>window.qaGeo.stationHit({x:at[0],y:at[1]},false).id,symbol),'H00023P');
+    await page.locator('#inspector .detail-list button').filter({hasText:'A-B-C'}).click();
+    assert.match(await page.locator('#inspector').innerText(),/Platform A-B-C/);
+    await findStop(page,'Bundaran Senayan',/Bundaran Senayan\s*Station/);
+    await page.waitForFunction(()=>window.qaGeo?.symbols.some(r=>r.id==='H00023P'));
   }
   await page.screenshot({path:join(out,'senayan-geographic.png')});
+  if(geographic==='MapLibre'){
+    await page.locator('#themeToggle').click();
+    await page.waitForFunction(()=>window.qaGeo?.symbols.find(r=>r.id==='H00023P')?.style.fill==='#e9eff6');
+    await page.waitForFunction(()=>window.qaMap?.getLayer('arteri-focus')&&
+      window.qaMap.isSourceLoaded('arteri-shapes')&&window.qaMap.queryRenderedFeatures({layers:['arteri-focus']}).length>0);
+    await page.screenshot({path:join(out,'senayan-geographic-dark.png')});
+    await page.locator('#themeToggle').click();
+  }
   await page.locator('#diagramTab').click();
   assert.match(await page.locator('#inspector').innerText(),/Bundaran Senayan/);
+  await page.waitForFunction(()=>window.qaDiagram?.scene?.stations.some(r=>r.id==='H00023P'),undefined,{timeout:6000}).catch(async error=>{
+    throw Error(error.message+' / '+JSON.stringify(await page.evaluate(()=>{
+      const d=window.qaDiagram;
+      return {selection:d?.opt.station,cam:d?.cam,mode:d?.scene?.level,count:d?.scene?.lines.length,marks:d?.scene?.stops.filter(s=>s.node.stopIds.some(id=>/^G0069[3-6]$/.test(id))).map(s=>({p:s.p,ids:s.node.stopIds,selected:s.selected})),station:d?.scene?.stations.map(s=>s.id)};
+    })));
+  });
   await page.screenshot({path:join(out,'senayan-schematic.png')});
+  await openExport(page);
+  const pendingStationSvg=page.waitForEvent('download');
+  await page.locator('#saveSvg').click();
+  const stationSvg=await readFile(await (await pendingStationSvg).path(),'utf8');
+  assert.ok(stationSvg.includes('data-station="H00023P" data-services='),'Selected station is in the exported view');
+  if(await page.locator('#exportMenu').isVisible())await page.locator('#settingsToggle').click();
   assert.match(await findStop(page,'Puri Beta',/Pre Beta 2/),/Pre Beta 2/);
   assert.match(await findStop(page,'Pre Beta',/Pre Beta 2/),/Puri Beta 2/);
   await openExport(page);
@@ -129,7 +162,7 @@ async function desktop(browser){
   return {compiled,geographic};
 }
 
-async function touch(browser){
+async function touch(browser,realFeed){
   const {page,context,errors}=await begin(browser,true);
   const first=await page.evaluate(()=>window.qaCompile.id);
   await page.locator('#baseInput').setInputFiles('src/assets/demo.zip');
@@ -149,6 +182,25 @@ async function touch(browser){
   const before=await page.evaluate(()=>window.qaCompile.id);
   await page.locator('#fileInput').setInputFiles('src/assets/demo.zip');
   await ready(page,14,before);
+  const next=await page.evaluate(()=>window.qaCompile.id);
+  await page.locator('#baseInput').setInputFiles(realFeed);
+  await ready(page,241,next);
+  await exposeViews(page);
+  await page.route('https://tiles.openfreemap.org/**',route=>route.abort());
+  await page.locator('#geoTab').tap();
+  await findStop(page,'Bundaran Senayan',/Bundaran Senayan\s*Station/);
+  await page.waitForFunction(()=>window.qaGeo?.symbols.some(r=>r.id==='H00023P'));
+  await page.screenshot({path:join(out,'mobile-senayan-geographic.png')});
+  const target=await page.evaluate(()=>{
+    const box=document.querySelector('#geographic').getBoundingClientRect();
+    const {at}=window.qaGeo.symbols.find(r=>r.id==='H00023P');
+    return [box.left+at[0],box.top+at[1]];
+  });
+  await page.locator('#inspector .close-inspect').tap();
+  await page.waitForFunction(()=>window.qaGeo?.symbols.some(r=>r.id==='H00023P'));
+  await page.screenshot({path:join(out,'mobile-senayan-map.png')});
+  await page.touchscreen.tap(...target);
+  assert.match(await page.locator('#inspector').innerText(),/Station\s+Bundaran Senayan/);
   assert.deepEqual(errors,[]);
   await context.close();
 }
@@ -159,7 +211,7 @@ async function touch(browser){
     args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
     const result=await desktop(browser);
-    await touch(browser);
-    console.log('ARTERI_BROWSER '+JSON.stringify({desktop:result,touch:'390 × 844 · selection, pinch, duplicate-source import',export:'SVG and project checked'}));
+    await touch(browser,feed);
+    console.log('ARTERI_BROWSER '+JSON.stringify({desktop:result,touch:'390 × 844 · selection, pinch, duplicate-source import, TransJakarta station tap',export:'SVG and project checked'}));
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

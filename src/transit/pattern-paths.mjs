@@ -1,3 +1,4 @@
+import {passengerAccess} from './station-services.mjs';
 import {preferShapeWalk} from '../cartography/trip-guides.mjs';
 
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -137,7 +138,11 @@ export function patternSegments(path){
 // selection feeds the geographic view and the compiled schematic.
 export function stopService(patterns,stopIds){
   const selected=new Set(stopIds);
-  const calls=patterns.filter(p=>p.stops.some(id=>selected.has(id)));
+  const calls=patterns.filter(p=>p.stops.some((id,i)=>{
+    if(!selected.has(id))return false;
+    const {pickup,dropoff}=passengerAccess(p.access?.[i]);
+    return pickup||dropoff;
+  }));
   return {patterns:calls,routes:[...new Set(calls.map(p=>p.route))],
     shapeKeys:[...new Set(calls.flatMap(p=>p.shapeKeys||[]))],patternKeys:calls.map(p=>p.key)};
 }

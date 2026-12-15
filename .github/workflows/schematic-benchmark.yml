@@ -27,6 +27,7 @@ jobs:
           node tests/viewport.mjs
           node tests/field.mjs
           node tests/stations.mjs
+          node tests/junction-stations.mjs
       - name: Bundle layout fixtures
         run: node tests/bundle-layout.mjs
       - name: Exercise the bundled LOOM WebAssembly pipeline
@@ -45,9 +46,16 @@ jobs:
           fetch_zip https://files.mobilitydatabase.org/mdb-2642/mdb-2642-202611250003/mdb-2642-202611250003.zip review/input/portland.zip ||
             fetch_zip https://gtfs.gptd.cadavl.com/GPTD/GTFS/GTFS_GPTD.zip review/input/portland.zip
           sha256sum review/input/*.zip
+          sha256sum -c <<'HASHES'
+          6f0c4f9161f3e930efe72d0cefc205dcbcb5fd74d9b8f013a3343d23131fc297  review/input/transjakarta.zip
+          2718d4ac361f1bd6dda60ee484eb959848e9f5f535ebba65df72632988238f3b  review/input/portland.zip
+          HASHES
       - name: Compare real networks
         run: |
           git worktree add --detach "$RUNNER_TEMP/arteri-alpha" a2d7ace199236a650c478bba7563eff122942270
+          git worktree add --detach "$RUNNER_TEMP/arteri-pre-target" 7ace5a72a8168ce55bc62a2c054ce5f01115f163
+          export ARTERI_PRE_TARGET="$RUNNER_TEMP/arteri-pre-target"
+          export ARTERI_AUDIT_COMMIT="$GITHUB_SHA"
           export ARTERI_BASELINE="$RUNNER_TEMP/arteri-alpha"
           status=0
           node --expose-gc tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta || status=1

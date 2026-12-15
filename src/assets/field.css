@@ -198,3 +198,6 @@ button[hidden],.field-dock [hidden],.field-sheet[hidden],.field-sheet [hidden],.
 }
 .geo-labels{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .geo-labels[hidden]{display:none}
+
+/* Keep the selected map scene available to export from Settings. */
+body:has(#settingsToggle[aria-pressed=true]) #inspector{visibility:hidden}

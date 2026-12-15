@@ -69,3 +69,7 @@ The repository benchmark workflow downloads the snapshots, exercises the tests, 
 | E. Architecture | Candidate provides one in-app engine, one style contract and distinct editable and generated paths. The historical implementation is available in Git and development tools. |
 | F. Regression and usability | Automated and emulated-browser checks passed. Physical camera and GPS operation and an available street basemap were unverified. |
 | G. Production release | Held. GitHub Pages still serves Alpha 0.0.16. |
+
+## Targeted Engineering Assignment II
+
+The next development pass records the fixed-port connector experiment, final-ink measurements, CSW route-tracing tasks and geographic/schematic station checks. [Read the targeted benchmark report](benchmarks/targeted-ii/README.md).

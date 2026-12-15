@@ -1,3 +1,4 @@
+import {accessLabel,passengerAccess,servicesAtStops,stationServices} from '../transit/station-services.mjs';
 import {resolveStations} from '../transit/station-geometry.mjs';
 import {displayStopName} from './display-names.mjs';
 import {fieldTools} from '../fieldwork/field.mjs';
@@ -42,19 +43,21 @@ function diagramOptions(useFallback=false){
     pattern:useFallback?null:state.routePattern?.stops.map(id=>state.nodeForStop.get(id)).filter(id=>id!=null),
     patternSegments:useFallback?null:patternSegments(state.layout?.patternPaths?.[key]),
     journeys:useFallback?null:(focus?.patterns??(key?[state.routePattern]:[])).map(p=>
-      ({route:p.route,arcs:state.layout?.patternPaths?.[p.key]})),
+      ({route:p.route,key:p.key,arcs:state.layout?.patternPaths?.[p.key]})),
     stopSegments:!useFallback&&focus?.patterns?stopServiceSegments(state.layout,focus.patterns):null,
     stopShapes:useFallback&&focus?.patterns?new Set(focus.shapeKeys):null,
     stopPatterns:useFallback&&focus?.patterns?new Set(focus.patternKeys):null,
     shapes:useFallback?state.routePattern?.shapeKeys:null, fallbackPattern:useFallback?key:null,
     attention:focus&&{routes:focus.routes,stops:focus.stops.map(id=>index?.get(id)).filter(id=>id!=null)},
+    stationModel:state.stationModel,serviceIndex:state.serviceIndex,station:state.selection?.station,
+    sourceStop:state.selection?.station?null:state.geoStop,activePattern:key,
     stop:index?.get(state.geoStop)??null,labels:state.labels,dark:state.dark,all:useFallback,laneMode:state.laneMode,grid:state.grid};
 }
 function geoOptions(){
   const selection=mapFocus();
   return {hidden:state.hidden,attention:selection&&{routes:selection.routes,stops:selection.stops},
     shapeKeys:state.routePattern?.shapeKeys,pattern:state.routePattern?.key,
-    station:state.selection?.station??null,stopScope:selection?.patterns?{shapeKeys:selection.shapeKeys,patternKeys:selection.patternKeys}:null,
+    focus:state.focus,station:state.selection?.station??null,stopScope:selection?.patterns?{shapeKeys:selection.shapeKeys,patternKeys:selection.patternKeys}:null,
     geoStop:state.geoStop,dark:state.dark,labels:state.labels};
 }
 function updateBadge(){
@@ -348,6 +351,7 @@ function loadFeed(feed,example){
   state.nearby=nearbyStopIndex(feed.stops);
   for(const p of feed.patterns){if(!state.patterns.has(p.route))state.patterns.set(p.route,[]);state.patterns.get(p.route).push(p);}
   state.stationModel=resolveStations(feed);
+  state.serviceIndex=servicesAtStops(feed);
   state.stationRoutes=new Map([...state.stationModel.stations].map(([id,station])=>[id,station.routes]));
   state.sortedStops=[...feed.stops].sort((a,b)=>b.routes.length-a.routes.length||a.name.localeCompare(b.name,'id'));
   state.focus=null;state.routePattern=null;state.geoStop=null;state.selection=null;$('search').value='';
@@ -484,9 +488,17 @@ function renderInspector(){
     const station=state.stationModel.byStop.get(place.id),name=s.title||place.name;
     title(s.station?'Station':s.nearby?'Nearby boarding points':group.length>1?'Grouped stops':'Stop',displayStopName(name));
     if(displayStopName(name)!==name)body.append(node('p','','Source name · '+name));
-    const routes=[...new Set(group.flatMap(id=>state.stops.get(id)?.routes??[]))].sort((a,b)=>state.routes.get(a)?.rank-state.routes.get(b)?.rank);
-    const chips=node('div','chips');for(const id of routes)chips.append(chip(id));
+    const services=stationServices(state.serviceIndex,group).sort((a,b)=>state.routes.get(a.id)?.rank-state.routes.get(b.id)?.rank);
+    const routes=services.map(s=>s.id);
+    const chips=node('div','chips');
+    for(const service of services){
+      const tag=chip(service.id),access=accessLabel(service);
+      if(access){const code=state.routes.get(service.id)?.code??service.id;tag.title=code+' · '+access;tag.setAttribute('aria-label',tag.title);}
+      chips.append(tag);
+    }
     body.append(chips);
+    const restrictions=services.flatMap(service=>{const label=accessLabel(service);return label?[state.routes.get(service.id)?.code+' · '+label]:[];});
+    if(restrictions.length)body.append(node('p','',restrictions.join(' / ')));
     const actions=node('div','stop-actions');
     actions.append(button('Zoom to this area',()=>selectStopOnMap(s.id),'btn area-link'));
     if(routes.some(r=>!state.hidden.has(r)))actions.append(button('Fit serving routes',()=>{
@@ -498,7 +510,7 @@ function renderInspector(){
       actions.append(button('Station details',()=>pick({type:'station',id:station.id}),'btn area-link'));
     body.append(actions);
     if(s.station&&(station.extents.length||station.groupExtent))
-      body.append(node('p','','Dashed outline shows the spread of mapped boarding points.'));
+      body.append(node('p','','Station position and orientation use the spread of mapped boarding points. The rounded symbol shows its services.'));
     if(!s.station&&place.platform)body.append(node('p','','Platform '+place.platform));
     if(place.desc)body.append(node('p','',place.desc));
     if(group.length===1){
@@ -506,7 +518,7 @@ function renderInspector(){
       const list=routes.map(r=>{
         const heads=new Set(),patterns=state.patterns.get(r)||[];
         for(const p of patterns)for(let i=0;i<p.stops.length;i++){
-          if(p.stops[i]!==place.id||i===p.stops.length-1||String(p.access?.[i]||'00')[0]==='1')continue;
+          if(p.stops[i]!==place.id||i===p.stops.length-1||!passengerAccess(p.access?.[i]).pickup)continue;
           // Loop headsigns can name both ends. Use the next served stop
           // when neither the feed nor a distinct terminus gives a direction.
           const next=state.stops.get(p.stops[i+1])?.name;
@@ -721,7 +733,7 @@ const geographic=async()=>{if(state.mode!=='geo'||!state.fallback&&!geo?.map)awa
 field=fieldTools({
   feed:()=>state.feed,route:id=>state.routes.get(id),selectedRoute:()=>state.focus?{...state.routes.get(state.focus),pattern:state.routePattern?.key}:null,
   dark:()=>state.dark,setTheme:theme,mode:()=>state.mode,about:()=>$('about').showModal(),
-  closeMapPanels:()=>{togglePanel(false);pick(null);},status:(t,e)=>phase(t,e?'error':'ready'),
+  closeMapPanels:keepSelection=>{togglePanel(false);if(!keepSelection)pick(null);},status:(t,e)=>phase(t,e?'error':'ready'),
   geographic,center:(xy,zoom)=>{const v=fieldView(),cur=v?.getView();if(cur)v.setView({center:xy,metersPerPixel:zoom?Math.min(cur.metersPerPixel,metersPerPixel(xy[1],16)):cur.metersPerPixel});field?.overlay();},
   scale:()=>fieldView()?.getView()?.metersPerPixel,
   project:xy=>{const v=fieldView();return state.fallback&&v?.layout?.reference?v.toScreen(diagramPoint(xy,v.layout.reference)):v?.toScreen(xy);},

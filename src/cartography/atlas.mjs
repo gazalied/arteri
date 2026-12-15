@@ -261,7 +261,7 @@ const deflate=(roads,lanes)=>roads.map(({a,b,points,routes,estimate,rampTurn},i)
 // Sub-grid links have no visible length. Contract the link in the graph as
 // well, so dropping it from the drawing cannot break a trip at that spot.
 // A crossing with no shared edge is never contracted.
-export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{profile=null}={}){
+export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{profile=null,audit=null}={}){
   let previous=performance.now();
   function measure(stage){
     const current=performance.now();
@@ -283,6 +283,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   await yielding();
   const matched=await buildRoadGraph(g,info,step,report,yielding);
   measure('corridorMatch');
+  audit?.('matched',matched);
   const groups=placeStops(feed,selected,origin);
   const complexes=stationGroups(groups),guides=tripGuides(feed.patterns,g,groups);
   report({name:'Connect routes in stop order',percent:58});
@@ -304,6 +305,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   measure('patternGraph');
   const patternRoutes=Object.fromEntries(feed.patterns.filter(p=>selected.has(p.route)).map(p=>[p.key,p.route]));
   const slotInput={engine:'arteri-default',corridors:roads.map((road,i)=>({...road,lanes:lanes[i]})),patternPaths:paths,patternRoutes};
+  audit?.('cartographic',slotInput);
   const reserves=laneReserves(slotInput);
   report({name:'Allocate room for service bundles',percent:85});
   await yielding();

@@ -92,7 +92,7 @@ export function fieldTools(api){
     $('fieldSheet').hidden=tool==='map';$('fieldTapTip').hidden=!edit;
     if(which!=='layers')$('settingsActions').append($('exportMenu'));
     if(tool==='map'){overlay();return;}
-    api.closeMapPanels();
+    api.closeMapPanels(which==='layers');
     const [icon,kicker,head]=title[which];$('fieldEmblem').replaceChildren(glyph(icon));$('fieldEyebrow').textContent=kicker;
     $('fieldHeading').textContent=head;fold(false);
     render();overlay();

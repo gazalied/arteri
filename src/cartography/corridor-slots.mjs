@@ -11,7 +11,7 @@ export function corridorMovements(layout){
     let route=layout.patternRoutes?.[key];
     if(route==null)try{route=JSON.parse(key)?.[0];}catch{continue;}
     if(typeof route!=='string'||!Array.isArray(arcs)||arcs.length<2)continue;
-    journeys.push({route,arcs});
+    journeys.push({route,arcs,key});
     for(let i=1;i<arcs.length;i++){
       const a=arcs[i-1],b=arcs[i],u=layout.corridors[Math.abs(a)-1],v=layout.corridors[Math.abs(b)-1];
       if(!u||!v||Math.abs(a)===Math.abs(b)||(a>0?u.b:u.a)!==(b>0?v.a:v.b))continue;
