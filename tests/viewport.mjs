@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {DiagramView} from '../dist/diagram.mjs';
-import {GeographicView} from '../dist/geographic.mjs';
-import {boundDiagramCamera,captureDiagram,diagramPoint,mercatorCamera,metersPerPixel,placeDiagram} from '../dist/viewport.mjs';
+import {DiagramView} from '../src/maps/diagram.mjs';
+import {GeographicView} from '../src/maps/geographic.mjs';
+import {boundDiagramCamera,captureDiagram,diagramPoint,mercatorCamera,metersPerPixel,placeDiagram} from '../src/maps/viewport.mjs';
 
 const near=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<=t,`${a} must be within ${t} of ${b}`);
 const same=(a,b,t)=>{near(a[0],b[0],t);near(a[1],b[1],t);};

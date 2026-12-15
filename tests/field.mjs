@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {webcrypto} from 'node:crypto';
-import {makeNetwork,unzipTables} from '../dist/feed.mjs';
-import {makeDraft,recordFix,addDraftStop,draftTables,combineNetworks} from '../dist/field-data.mjs';
-import {RideMatcher} from '../dist/ride-geometry.mjs';
+import {makeNetwork,unzipTables} from '../src/transit/feed.mjs';
+import {makeDraft,recordFix,addDraftStop,draftTables} from '../src/fieldwork/field-data.mjs';
+import {combineNetworks} from '../src/transit/layers.mjs';
+import {RideMatcher} from '../src/fieldwork/ride-geometry.mjs';
 globalThis.crypto ??= webcrypto;
-const zip=createRequire(import.meta.url)('../dist/loom/vendor/fflate.js');
+const zip=createRequire(import.meta.url)('../src/vendor/fflate.js');
 const now=Date.parse('2026-11-29T00:00:00Z');
 const d=makeDraft('qa',now);
 Object.assign(d,{code:'QA',name:'Test journey',mode:'gps'});

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
-import {unzipTables,makeNetwork} from '../dist/feed.mjs';
+import {unzipTables,makeNetwork} from '../src/transit/feed.mjs';
 import {compileLayout} from './reference/legacy-layout.mjs';
-const require=createRequire(import.meta.url),zip=require('../dist/loom/vendor/fflate.js');
+const require=createRequire(import.meta.url),zip=require('../src/vendor/fflate.js');
 const files=process.argv.slice(2);
-for(const p of files.length?files:['dist/demo.zip']){
+for(const p of files.length?files:['src/assets/demo.zip']){
   const buf=await readFile(p),t=performance.now();
   const feed=makeNetwork(unzipTables(buf,zip),p.split('/').pop()),importMs=performance.now()-t;
   assert.ok(feed.patterns.length>0);assert.ok(feed.geometry.length>0);

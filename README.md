@@ -1,36 +1,54 @@
-# Arteri · Alpha 0.0.16
+# ARTERI Pre-Beta 1 candidate
 
-A browser transit map studio. Open a GTFS Schedule ZIP to explore a geographic map in MapLibre or an interactive corridor diagram. GTFS processing takes place locally in a worker. No API key or GTFS upload endpoint is required.
+ARTERI opens GTFS Schedule feeds as an interactive geographic map and transit diagram. Use the fictional Sagara Transit demo or open a GTFS ZIP. Switch between Geographic and Schematic while keeping the same service or boarding point selected. The Settings panel manages network layers and exports. [Live Arteri on GitHub Pages](https://gazalied.github.io/arteri/)
 
-[Open Arteri on GitHub Pages](https://gazalied.github.io/arteri/) or [try the experimental bundle layout](https://gazalied.github.io/arteri/?schematic=bundle-v2). In Schematic view, use the Renderer menu to switch between Classic and Bundle v2 with the same loaded network. Classic opens by default. To run locally, serve `dist/` over HTTP. See [benchmarks and renders](BENCHMARKS.md), [architecture](ARCHITECTURE.md), [source map](CODEMAP.md), [cartography](CARTOGRAPHY.md), [decisions](DECISIONS.md) and [limitations](KNOWN_ISSUES.md). The descriptions below refer to the classic renderer unless stated otherwise.
+The candidate branch contains the single-engine build. The public site is still on Alpha 0.0.16 while the candidate's dense junctions are under review. [Benchmark evidence and release gates](BENCHMARKS.md)
 
-The compiler matches GTFS shapes and stop sequences to build a shared corridor graph. It combines supported traces of the same carriageway, removes unserved ends, and fits long through runs on a square grid. Small terminal circuits are reduced to a common stem when all the stops use the same way out, and redundant ramp arms are folded into one turn. Only connected streets share those adjustments, and their boarding coordinates limit how far the schematic can move. Geographic coordinates, service identities, stop order and transfer data stay in the source feed.
+## Explore the network
 
-Compact and Detailed share the same corridor geometry. Compact draws one stroke for services of the same kind where they share a corridor, with separate strokes for BRT and regular buses. Detailed keeps a route in the same lane across a continuing corridor and separates distinct boarding patterns. Stop labels can wrap or use a short leader. A station bar groups corresponding boarding marks; opposite curb stops keep separate points and can share a caption. Click a code to select a trip pattern, or a shared stroke to list its routes. Selecting a stop highlights the full paths of patterns that serve it in either map. Other patterns stay in faint gray. Nearby stops use straight-line GTFS coordinates and appear separately from GTFS transfers. Route colors follow the feed.
+- Search for routes, stops and stations. A route can have several trip patterns, including short turns and loops. A station lists service by boarding point.
+- Geographic uses source coordinates and shapes. Dashed route sections use stop order where shape evidence is missing. A dashed station outline shows the span of the boarding coordinates associated with the station.
+- Schematic uses one layout. The metropolitan overview groups shared corridors. Area and locality views progressively show more lanes and boarding details. Compact groups compatible services. Detailed displays more service patterns. Filtering or highlighting a route uses the existing scene.
+- Ready maps can be saved as editable project JSON or exported as SVG. Import older Arteri project files to rebuild their saved networks. The GTFS ZIP is the authoritative source for schedule fields.
+- Ride matches GPS fixes to an imported route. Camera places nearby-stop markers using location and compass input. Record keeps local GPS traces or manually drawn lines that can be edited and exported as GTFS. These tools depend on device permissions and browser support. Local recordings and imported feeds are processed on the device.
 
-Geographic view uses the original shapes and stop coordinates. Dashed sections are inferred from GTFS stop order. The current schematic can be exported as SVG with its lane mode and grid. Compiled maps saved by earlier versions can be reopened and recompiled; a GTFS ZIP remains the source for full schedule data.
+## Data and cartography
 
-Serve `dist/` over HTTP. Run `node tests/arteri.mjs [GTFS ZIP ...]` for the legacy stop-graph checks and `node tests/atlas.mjs [GTFS ZIP ...]` for shared corridor, stop and route integrity checks. Run `node tests/viewport.mjs` for camera synchronization. `python tools/arteri-demo.py` rebuilds the fictional demo.
+The parser reads agencies, routes, trips, stops, ordered calls, shapes, transfers and pathways. Canonical stops retain source names and coordinates. Trips retain source identifiers and their service association. Route patterns preserve direction, call order and boarding eligibility. An unresolved call splits the drawable sequence. A supported geometric crossing can remain independent. The parsed model records exclusions. The application does not retain a complete copy of every table in compiled projects. Keep the original ZIP for full schedules and provenance.
 
-`node tools/render-audit.mjs input.zip output-directory` creates a network overview and 25 overlapping regional SVGs in each schematic mode for visual regression review.
+The spatial resolver indexes served stops by valid GTFS station parents. It rejects implausible geographic separation and lets platform codes keep separate geometry. Where multiple coordinates form a sufficiently elongated group, it measures the observed span along principal axes in metres. The inferred line or outline represents coordinates supplied by the feed. Compact groups of explicitly associated platform codes may have a common dashed reference outline. The underlying platforms stay individually selectable. Parent associations do not generate transfers. Each secondary feed has independent source-qualified IDs. The release presentation maps Puri Beta names to Pre Beta and searches both spellings.
 
-Ride matches device GPS fixes to GTFS shapes and ordered stops. Camera shows nearby stops by GPS and compass bearing on compatible phones; it does not recognize signs or use live operator data. Layers adds GTFS ZIPs to a single network, with separate IDs for each source. Record accepts GPS traces or a manually drawn route. Review suggested stops, edit the line, then save as a local layer, export an editable backup or export a GTFS ZIP. Keep Arteri in the foreground while recording. Browser storage is device-local.
+The worker matches shared corridors from shape alignment and ordered trips, contracts shape sampling that has no passenger significance, and traces patterns through directed corridor arcs. The style profile sets stroke-to-pitch ratio, corridor margins and the nominal design-unit pitch shared by space allocation and drawing. Dense junction neighbourhoods receive a bounded radial expansion followed by a local spacing solve. Downstream branch preferences seed lane order. Run-level swaps reduce interleaving of pattern-backed turns, and stable slots are serialized with the cartographic graph. The shared scene builder supplies Canvas, SVG, labels and hit testing. The geographic view consumes the source shapes and resolved station structures directly.
 
-## Source map
+## Source and build
 
-| Responsibility | Files |
+| Location | Responsibility |
 | --- | --- |
-| Page, controls and selection | `dist/index.html`, `dist/arteri.css`, `dist/arteri.mjs` |
-| Read GTFS and run the current compiler off the UI thread | `dist/feed.mjs`, `dist/compile-worker.mjs`, `dist/atlas.mjs` |
-| Build shared tracks and preserve actual calls | `dist/passenger-graph.mjs`, `dist/carriageways.mjs`, `dist/passenger-topology.mjs` |
-| Simplify the drawing on the grid | `dist/boarding-spines.mjs`, `dist/recover-corridors.mjs`, `dist/grid-layout.mjs`, `dist/access-layout.mjs` |
-| Follow trips and choose an emphasis | `dist/pattern-paths.mjs`, `dist/trip-guides.mjs` |
-| Draw the raw geography or the diagram | `dist/geographic.mjs`, `dist/diagram.mjs`, `dist/service-lanes.mjs`, `dist/lane-ink.mjs`, `dist/viewport.mjs` |
-| GPS, camera, layers and draft editing | `dist/field.mjs`, `dist/field-data.mjs`, `dist/ride-geometry.mjs`, `dist/field.css` |
-| Verify outcomes | `tests/`, `tools/render-audit.mjs` |
+| `src/index.html`, `src/app/`, `src/assets/` | Shell, user interaction, demo, styles and typography |
+| `src/transit/`, `src/workers/` | GTFS parsing, dataset identity, station inference and worker requests |
+| `src/cartography/` | Passenger graph, layouts, route order, style, ribbons and labels |
+| `src/maps/` | Geographic MapLibre and schematic Canvas/SVG |
+| `src/fieldwork/`, `src/storage/` | Field tools and IndexedDB persistence |
+| `src/vendor/` | MapLibre GL JS and fflate |
+| `legacy/` | Historical tools and LOOM sources, licenses and reproduction instructions |
+| `tests/`, `tools/`, `benchmarks/` | Regressions, benchmark tools and observed output |
 
-The older stop-only compiler lives in `tests/reference/` for comparison. The deployed application uses the corridor compiler.
+```sh
+node tools/build.mjs
+python -m http.server 8133 --directory dist
+node tests/arteri.mjs
+node tests/atlas.mjs
+node tests/bundle-layout.mjs
+node tests/local-style.mjs
+node tests/viewport.mjs
+node tests/field.mjs
+node tests/stations.mjs
+```
 
-The original Freiburg LOOM browser wrapper remains at `dist/loom/index.html`; its license, engine source, patches and credits are included. Arteri's compiler is independent of those WebAssembly stages.
+Use Node.js 22 or newer. The build stages the native ES modules and static assets from `src/`, copies the license and writes `build.json`. GitHub Pages runs the tests on `main`, then publishes generated `dist/`. The build works under `/arteri/`. The benchmark workflow also exercises real datasets and Chromium. Source GTFS benchmark ZIPs stay out of the repository and production distribution.
 
-On phones, Search is in the bottom dock. Settings contains layers and exports. Drag the sheet handle to resize or close it. In Geographic, tap a transit stroke to see routes on that section; the compass resets map rotation. Camera groups close stops with the same name and shows approximate, selectable markers within 320 m. The manifest supports standalone installation on compatible browsers; offline startup is not provided.
+## Limitations and attribution
+
+CSW–ASEAN–Blok M remains difficult to trace in Detailed, and the Tosari trunk is less direct than the historical Classic drawing. Estimated station outlines depend on source parent and coordinate quality. Uncoded or ambiguous platforms keep independent points. Physical footprints and surveyed infrastructure are not included. Timetable and journey planning, real-time service and offline startup are deferred.
+
+ARTERI source is GPL-3.0. MapLibre, OpenFreeMap, OpenStreetMap, fflate and PT Sans retain their notices and attribution. The default is inspired by FDTJ's maps. The implementation borrows cartographic principles from Trainsworld and LOOM without incorporating their layout code. [Source and notices](src/credits.html) · [FDTJ locality maps](https://transportforjakarta.or.id/peta/) · [Trainsworld diagram documentation](https://github.com/circularsquare/trainsworld/blob/main/trainworld/docs/ui-diagram.md) · [LOOM research](https://ad-publications.cs.uni-freiburg.de/smw-brosi.pdf)

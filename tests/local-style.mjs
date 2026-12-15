@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {lanePlan,lanePoints} from '../dist/lane-ink.mjs';
-import {stationInk,placeLocalNames} from '../dist/stop-presentation.mjs';
+import {lanePlan,lanePoints} from '../src/cartography/lane-ink.mjs';
+import {stationInk,placeLocalNames} from '../src/cartography/stop-presentation.mjs';
 
 const road=(a,b,points,ids)=>({a,b,points,routes:ids,lanes:{detailed:ids.map(id=>[id])}});
 const layout={corridors:[
@@ -49,7 +49,7 @@ const labels=placeLocalNames(styled.labels,marks,styled.bars,470,340,(s,n)=>s.le
 assert.ok(labels.some(l=>l.text==='Side street'),'A minor stop can get a full local label');
 console.log('Continuous lane slots, independent platforms, opposite-side pairs, nearby elbows, and minor stop labels.');
 
-const {inkScene}=await import('../dist/diagram.mjs');
+const {inkScene}=await import('../src/maps/diagram.mjs');
 const services=Array.from({length:14},(_,i)=>'R'+i);
 const stack={corridors:[road(0,1,[[0,0],[10,0]],services)],stops:[],
   bounds:[0,-1,10,1],laneDetail:true,completeNetwork:true};
@@ -61,7 +61,7 @@ const lanes=scene.lines.map(l=>l.points[0][1]).sort((a,b)=>a-b);
 assert.ok(lanes.slice(1).every((y,i)=>Math.abs(y-lanes[i]-4.11-scene.separator)<1e-6),
   'A busy detailed corridor preserves the full separator between every pair of lines');
 
-const {orderJunctionLanes}=await import('../dist/junction-order.mjs');
+const {orderJunctionLanes}=await import('../src/cartography/junction-order.mjs');
 const at=(i,end,out)=>({i,end,out,key:2*i+end});
 const laneRow=(n,order)=>({n,groups:order.map(r=>[r]),slots:new Map(order.map((r,i)=>[r,i])),
   fixed:new Map(order.map((r,i)=>[r,i-.5]))});
@@ -78,7 +78,7 @@ const clear=placeLocalNames([name],[],[],280,220,(s,n)=>s.length*n*.5,()=>{},()=
 assert.equal(clear.length,1);
 assert.ok(clear[0].box[3]<=88||clear[0].box[1]>=102,'Name moves clear of the route ink');
 
-const {spaceJunctionApproaches}=await import('../dist/junction-geometry.mjs');
+const {spaceJunctionApproaches}=await import('../legacy/junction-geometry.mjs');
 const fixtureRoad=(a,b,points)=>({a,b,points,routes:['r']});
 const mouths=[fixtureRoad(0,1,[[0,0],[4,0],[6,2]]),
   fixtureRoad(0,2,[[0,0],[5,0]]),fixtureRoad(0,3,[[0,0],[0,-3]])];

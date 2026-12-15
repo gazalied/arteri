@@ -1,7 +1,7 @@
 # Arteri development
 
-Use the current GitHub commit as the source of truth. Keep the classic compiler available while the alternate schematic is being evaluated.
+Verify the current GitHub head before editing and keep substantial changes isolated until the release gates pass. Keep GTFS source names, coordinates, boarding IDs, ordered calls, route membership and transfers independent of visual transformations. Do not use station or city names as layout overrides.
 
-Preserve source-qualified IDs, ordered calls, boarding identities and actual transfer relationships. Changes to schematic shape and anchoring must leave source placement intact. Avoid one-off station and city coordinate rules. Compare actual rendering at the same view, scale and route set.
+Keep deployable modules and assets in src/ and build dist/ with tools/build.mjs. GitHub Pages deploys main. The Alpha baseline at a2d7ace199236a650c478bba7563eff122942270 and the legacy LOOM tools permit comparison outside the deployment.
 
-Run the existing tests and the bundle fixtures for layout changes. Use the benchmark workflow on the isolated branch and inspect actual raster output. Keep real feed ZIPs out of the repository and static distribution. Do not put private fieldwork, credentials or API keys into code or screenshots.
+Run the unit suite and the real-feed benchmark workflow for cartographic changes. Compare the same feed, route set, scale and viewport. Inspect rendered maps at CSW and Kuningan and verify station selection at Bundaran Senayan. Document weak results, retain licensing notices, and keep private data, benchmark feed ZIPs, credentials and personal fieldwork out of source control.

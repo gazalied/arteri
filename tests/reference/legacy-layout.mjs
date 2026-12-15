@@ -1,6 +1,6 @@
-import {groupName} from '../../dist/feed.mjs';
-import {project} from '../../dist/viewport.mjs';
-export {project} from '../../dist/viewport.mjs';
+import {groupName} from '../../src/transit/feed.mjs';
+import {project} from '../../src/maps/viewport.mjs';
+export {project} from '../../src/maps/viewport.mjs';
 const hypot=Math.hypot;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const cmp=(a,b)=>a<b?-1:a>b?1:0;

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
-import {solveBundleGraph,envelope,orderByBranches,validateBundleScene} from '../dist/bundle-layout.mjs';
-import {ribbonTurn} from '../dist/lane-ink.mjs';
-import {inkScene} from '../dist/diagram.mjs';
-import {makeNetwork,unzipTables} from '../dist/feed.mjs';
-import {compileAtlas} from '../dist/atlas.mjs';
+import {solveBundleGraph,envelope,orderByBranches,validateBundleScene} from '../src/cartography/bundle-layout.mjs';
+import {ribbonTurn} from '../src/cartography/lane-ink.mjs';
+import {inkScene} from '../src/maps/diagram.mjs';
+import {makeNetwork,unzipTables} from '../src/transit/feed.mjs';
+import {compileAtlas} from '../src/cartography/atlas.mjs';
 
 const road=(a,b,points,routes)=>({a,b,points,routes});
 const lanes=(...ids)=>({compact:[ids],detailed:ids.map(id=>[id])});
@@ -48,7 +48,7 @@ const crossing=road(0,1,[[0,0],[10,0]],all);
 crossing.lanes=lanes(...all);
 const stop={id:0,name:'Board here',pos:[0,0],ground:[0,0],stopIds:['real-id'],routes:called,attached:true,
   stations:[{node:0,pos:[0,0],routes:called}]};
-const fixture={engine:'bundle-v2',laneDetail:true,completeNetwork:true,corridors:[crossing],bounds:[0,-1,10,1],stops:[stop],patternPaths:{}};
+const fixture={engine:'arteri-default',laneDetail:true,completeNetwork:true,corridors:[crossing],bounds:[0,-1,10,1],stops:[stop],patternPaths:{}};
 validateBundleScene(fixture);
 const ink=inkScene(fixture,{routes:new Map(all.map(id=>[id,{code:id,diagramColor:'#032248'}])),hidden:new Set(),
   labels:true,focus:null,stop:null,laneMode:'detailed'},800,460,{k:44,x:70,y:180,ratio:12},s=>s.length*7);
@@ -56,10 +56,10 @@ assert.deepEqual([...new Set(ink.stops.map(s=>s.route))].sort(),called);
 assert.equal(ink.bars.length,0);
 assert.throws(()=>validateBundleScene({...fixture,corridors:[crossing,road(0,2,[[.5,0],[.5,3]],all)]}),/Disconnected/);
 
-const unzip=createRequire(import.meta.url)('../dist/loom/vendor/fflate.js');
-const feed=makeNetwork(unzipTables(await readFile('dist/demo.zip'),unzip),'demo.zip');
+const unzip=createRequire(import.meta.url)('../src/vendor/fflate.js');
+const feed=makeNetwork(unzipTables(await readFile('src/assets/demo.zip'),unzip),'demo.zip');
 const routes=feed.routes.map(r=>r.id);
-const layout=await compileAtlas(feed,routes,undefined,undefined,null,{engine:'bundle-v2'});
+const layout=await compileAtlas(feed,routes);
 assert.equal(layout.stats.stops,feed.stops.length);
 assert.equal(layout.stats.routes,feed.routes.length);
 assert.deepEqual(new Set(layout.stops.flatMap(s=>s.stopIds)),new Set(feed.stops.map(s=>s.id)));

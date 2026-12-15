@@ -30,9 +30,12 @@ jobs:
           node tests/local-style.mjs
           node tests/viewport.mjs
           node tests/field.mjs
+          node tests/stations.mjs
+          node tools/build.mjs
           test -s dist/index.html
-          test -s dist/demo.zip
-          cp LICENSE dist/LICENSE
+          test -s dist/assets/demo.zip
+          test -s dist/workers/compile-worker.mjs
+          test ! -d dist/loom
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

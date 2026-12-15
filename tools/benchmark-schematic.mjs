@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {join} from 'node:path';
-import {makeNetwork,unzipTables} from '../dist/feed.mjs';
-import {compileAtlas} from '../dist/atlas.mjs';
-import {DiagramView,inkScene} from '../dist/diagram.mjs';
-import {diagramPoint} from '../dist/viewport.mjs';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {makeNetwork,unzipTables} from '../src/transit/feed.mjs';
+import {compileAtlas} from '../src/cartography/atlas.mjs';
+import {DiagramView,inkScene} from '../src/maps/diagram.mjs';
+import {diagramPoint} from '../src/maps/viewport.mjs';
 
 const [file,out,key]=process.argv.slice(2);
 if(!file||!out||!key)throw Error('Pass GTFS ZIP, output directory and dataset key.');
-const unzip=createRequire(import.meta.url)('../dist/loom/vendor/fflate.js');
+const unzip=createRequire(import.meta.url)('../src/vendor/fflate.js');
 const bytes=await readFile(file);
 const hash=createHash('sha256').update(bytes).digest('hex');
 const start=performance.now();
@@ -27,6 +28,10 @@ const locations=key==='transjakarta'?[
   ['sudirman-thamrin-monas',[106.823,-6.185],4.25],
   ['casablanca-karet',[106.8368,-6.221],3.65],
   ['csw-asean-blok-m',[106.8008,-6.2425],2.25],
+  ['simpang-kuningan-mampang',[106.8268,-6.2400],2.10],
+  ['senen',[106.8443,-6.1748],2.55],
+  ['bundaran-senayan',[106.80094,-6.227869],1.28],
+  ['pengendapan-kahfi-ii',[106.80754,-6.35948],1.65],
 ]:[['portland-central',[-70.255,43.658],5.3]];
 const fit=scene=>Math.min((w-95)/(scene.bounds[2]-scene.bounds[0]),(h-95)/(scene.bounds[3]-scene.bounds[1]));
 const counts=new Set(routeIds);
@@ -68,7 +73,7 @@ function semantic(scene){
     patterns:patterns.length,empty,broken,discontinuousPatterns,foreignArcs,missingPlatforms,unorderedCalls};
 }
 
-function metrics(scene,view){
+function metrics(scene,view,sceneInk){
   const scale=view.k, distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   let octilinear=0,legs=0,short=0,meaningfulBends=0,roadLength=0;
   const inside=([x,y])=>x>=0&&x<w&&y>=0&&y<h;
@@ -88,11 +93,12 @@ function metrics(scene,view){
       previous=angle;
     }
   }
-  const ink=inkScene(scene,options,w,h,view,t=>t.length*6.3);
+  const ink=sceneInk(scene,options,w,h,view,t=>t.length*6.3);
   return {visibleServices:new Set(ink.lines.flatMap(l=>l.routes)).size,lines:ink.lines.length,
     stops:new Set(ink.stops.map(n=>n.node?.id).filter(x=>x!=null)).size,labels:ink.texts.length,
     segmentsUnder6px:short,bends:meaningfulBends,lengthPx:Math.round(roadLength),
-    preferredAnglePercent:legs?Math.round(100*octilinear/legs):null, parallelConflict:parallelConflict(ink.lines)};
+    preferredAnglePercent:legs?Math.round(100*octilinear/legs):null, parallelConflict:parallelConflict(ink.lines),
+    transitions:ink.joins.length};
 }
 
 function parallelConflict(lines){
@@ -147,7 +153,7 @@ function localityAnchor(layout,center){
   return total?[p[0]+x/total,p[1]+y/total]:p;
 }
 
-async function evaluate(engine){
+async function evaluate(target,{compileAtlas,DiagramView,inkScene},engine){
   global.gc?.();
   const begin=performance.now(),profile={};
   const layout=await compileAtlas(feed,routeIds,undefined,undefined,null,{engine,profile});
@@ -159,17 +165,18 @@ async function evaluate(engine){
   assert.equal(semanticResult.missingRoutes,0);
   assert.equal(semanticResult.unplaced,0);
   assert.equal(semanticResult.foreignArcs,0);
+  assert.equal(semanticResult.unorderedCalls,0);
+  assert.equal(semanticResult.discontinuousPatterns,0);
+  assert.equal(semanticResult.missingPlatforms,0);
   const [left,top,right,bottom]=layout.bounds,base=fit(layout);
   for(const [label,center,span] of [['full-network',null,null],...locations]){
     const pos=center?localityAnchor(layout,center):[(left+right)/2,(top+bottom)/2];
     const k=span?w/(span*10):base;
     const cam={x:w/2-pos[0]*k,y:h/2-pos[1]*k,k,ratio:k/base};
     const then=performance.now();
-    stats.locations[label]=metrics(layout,cam);
-    const target=engine==='bundle-v2'?'v2':'baseline';
+    stats.locations[label]=metrics(layout,cam,inkScene);
     const view={width:w,height:h,layout,cam,base:{k:base},opt:{...options,laneMode:label==='full-network'?'compact':'detailed'},
       ctx:{measureText:t=>({width:t.length*6.3})}};
-    if(label==='full-network')stats.locations[label]=metrics(layout,cam);
     const svg=DiagramView.prototype.svg.call(view,key+' / '+label+' / '+target);
     await writeFile(join(out,key+'-'+label+'-'+target+'.svg'),svg);
     stats.locations[label].sceneMs=Math.round((performance.now()-then)*10)/10;
@@ -177,8 +184,15 @@ async function evaluate(engine){
   return stats;
 }
 await mkdir(out,{recursive:true});
-const baseline=await evaluate('legacy');
-const candidate=await evaluate('bundle-v2');
-const summary={file,key,hash,allCounts,selectedRoutes:routeIds.length,imports,node:process.version,baseline,candidate};
+const candidateApi={compileAtlas,DiagramView,inkScene};
+let baseline=null,alphaBundle=null;
+if(process.env.ARTERI_BASELINE){
+  const from=name=>import(pathToFileURL(resolve(process.env.ARTERI_BASELINE,'dist',name+'.mjs')));
+  const [atlas,diagram]=await Promise.all([from('atlas'),from('diagram')]);
+  baseline=await evaluate('baseline',{...atlas,...diagram},'legacy');
+  alphaBundle=await evaluate('alpha-bundle',{...atlas,...diagram},'bundle-v2');
+}
+const candidate=await evaluate('candidate',candidateApi);
+const summary={file,key,hash,allCounts,selectedRoutes:routeIds.length,imports,node:process.version,baseline,alphaBundle,candidate};
 await writeFile(join(out,key+'-comparison.json'),JSON.stringify(summary,null,2));
 console.log('ARTERI_COMPARISON '+JSON.stringify(summary));
