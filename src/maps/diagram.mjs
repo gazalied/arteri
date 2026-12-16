@@ -1,3 +1,4 @@
+import {movementView} from './movement-view.mjs';
 import {routeColor} from '../transit/feed.mjs';
 import {lanePlan,lanePoints,localMarks,boardingTriangle,boardingTracks,boardingTrackPoints} from '../cartography/lane-ink.mjs';
 import {stationServices} from '../transit/station-services.mjs';
@@ -81,6 +82,14 @@ function compactStations(layout,candidates,attention){
 }
 export function inkScene(layout,opt,w,h,cam,measure){
   const {routes,hidden,focus,stop,labels,dark}=opt,T=theme(dark);
+  if(layout.movementScene){
+    const scene=movementView(layout,opt,w,h,cam,measure,T);
+    if(opt.stationModel&&opt.serviceIndex&&!scene.overview){
+      scene.stations=schematicStations(scene.stops,scene.lines,scene.joins,opt,w,h,scene.separator);
+    }
+    if(opt.grid&&!opt.all)scene.grid=lattice(layout,cam,w,h);
+    return scene;
+  }
   const mode=opt.laneMode==='detailed'?'detailed':'compact',production=layout.engine===arteriStyle.id;
   const bundle=production;
   const visible=id=>!hidden.has(id),xform=p=>[p[0]*cam.k+cam.x,p[1]*cam.k+cam.y];
@@ -567,7 +576,15 @@ export class DiagramView {
   fitMatches(match){
     if(!this.layout||!this.cam)return;
     const b=[Infinity,Infinity,-Infinity,-Infinity];
-    for(const [i,c] of this.layout.corridors.entries())if(match(c,i)){
+    const movement=this.layout.movementScene;
+    if(movement)for(const lane of movement.lanes){
+      if(lane.sourceEdges?.some(i=>match({routes:[lane.route]},i))){
+        const q=lane.box;
+        b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);
+        b[2]=Math.max(b[2],q[2]);b[3]=Math.max(b[3],q[3]);
+      }
+    }
+    if(!movement)for(const [i,c] of this.layout.corridors.entries())if(match(c,i)){
       const q=boundsCache.get(c)||bbox(c.points);boundsCache.set(c,q);
       b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[2]);b[3]=Math.max(b[3],q[3]);
     }
@@ -579,7 +596,7 @@ export class DiagramView {
   }
   zoom(f,x=this.width/2,y=this.height/2){
     if(!this.cam||!this.base)return;
-    const next=clamp(this.cam.k*f,this.opt.all?Math.min(this.cam.k,this.base.k*.35):this.base.k,Math.max(this.cam.k,this.base.k*32,32)),ratio=next/this.cam.k;
+    const next=clamp(this.cam.k*f,this.opt.all?Math.min(this.cam.k,this.base.k*.35):this.base.k,Math.max(this.cam.k,this.base.k*32,this.layout?.movementScene?67:32)),ratio=next/this.cam.k;
     this.cam.x=x-(x-this.cam.x)*ratio;this.cam.y=y-(y-this.cam.y)*ratio;this.cam.k=next;this.keepOnMap();this.draw();
   }
   stopPosition(id,k=this.cam?.k){

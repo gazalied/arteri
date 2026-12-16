@@ -1,3 +1,5 @@
+import {movementChannels} from './movement-channels.mjs';
+import {resolveMovementScene} from './movement-layout.mjs';
 import {laneReserves,compileLaneSlots} from './lane-ink.mjs';
 import {resolveStations} from '../transit/station-geometry.mjs';
 import {tripGuides} from './trip-guides.mjs';
@@ -267,7 +269,7 @@ const deflate=(roads,lanes)=>roads.map(({a,b,points,routes,estimate,rampTurn},i)
 // Sub-grid links have no visible length. Contract the link in the graph as
 // well, so dropping it from the drawing cannot break a trip at that spot.
 // A crossing with no shared edge is never contracted.
-export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{profile=null,audit=null,trace=false}={}){
+export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{profile=null,audit=null,trace=false,reform=false}={}){
   let previous=performance.now();
   function measure(stage){
     const current=performance.now();
@@ -316,6 +318,49 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   const patternRoutes=Object.fromEntries(feed.patterns.filter(p=>selected.has(p.route)).map(p=>[p.key,p.route]));
   const slotInput={engine:'arteri-default',corridors:roads.map((road,i)=>({...road,lanes:lanes[i]})),patternPaths:paths,patternRoutes};
   audit?.('cartographic',slotInput);
+  if(reform){
+    report({name:'Resolve schematic corridors and movements',percent:86});
+    await yielding();
+    const abstract=reform==='channels'?movementChannels(slotInput):null;
+    const scene=resolveMovementScene(abstract?.layout??slotInput,undefined,abstract?.spacing);
+    if(abstract){
+      for(const lane of scene.lanes)lane.sourceEdges=[...abstract.sources[lane.segment].get(lane.route)];
+      Object.assign(scene.diagnostics,abstract.diagnostics);
+    }
+    const corridors=roads.map(({a,b,points,routes,estimate},i)=>({a,b,points:abstract?points:scene.centers[i]??points,routes,estimate}));
+    for(const stop of stops){
+      for(const station of stop.stations){
+        const marks=scene.nodeMarks.get(abstract?abstract.sourceNodes.get(station.node):station.node);
+        station.marks=station.routes.flatMap(route=>{
+          const alternate=abstract?.terminalSources.get(route)?.get(station.node);
+          const pos=marks?.get(route)??scene.nodeMarks.get(alternate)?.get(route);
+          return pos?[{route,pos}]:[];
+        });
+        if(station.marks.length)station.pos=station.marks[Math.floor(station.marks.length/2)].pos;
+      }
+      const active=stop.stations.find(s=>s.marks.length);
+      if(active)stop.pos=active.pos;
+    }
+    const ordinals=new Map(Object.keys(paths).map((key,i)=>[key,i]));
+    const clip=n=>Math.round(n*10000)/10000;
+    const drawGeometry=({points,box})=>({points:points.map(p=>p.map(clip)),box:box.map(clip)});
+    const packed={version:1,lanes:scene.lanes.map(l=>({...l,...drawGeometry(l)})),joins:scene.joins.map(j=>({
+      ...j,...drawGeometry(j),patterns:[...new Set(j.patterns.map(p=>ordinals.get(p.key)))]
+    }))};
+    packed.overview=scene.centers.flatMap((points,i)=>{
+      if(!points?.length)return [];
+      const routes=(abstract?.layout.corridors??slotInput.corridors)[i].routes;
+      const box=points.reduce(([l,t,r,b],[x,y])=>[Math.min(l,x),Math.min(t,y),Math.max(r,x),Math.max(b,y)],
+        [Infinity,Infinity,-Infinity,-Infinity]);
+      return [{routes,segment:i,id:'overview:'+i,...drawGeometry({points,box})}];
+    });
+    const stats={...passenger.stats,routes:scene.diagnostics.covered,patterns:Object.keys(paths).length,stops:stops.length};
+    measure('movementScene');
+    return {style:'corridors',engine:'movement-layout',grid:{step:1},completeNetwork:true,stable:true,reference,
+      bounds:scene.bounds,corridors,stops,stats,stationGroups:complexes,patternPaths:paths,patternRoutes,
+      movementScene:packed,design:{...scene.diagnostics,relaxed:scene.diagnostics.relaxed.length}};
+  }
+
   const reserves=laneReserves(slotInput);
   audit?.('reserves',reserves);
   report({name:'Allocate room for service bundles',percent:85});

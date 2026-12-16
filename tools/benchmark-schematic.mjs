@@ -26,6 +26,7 @@ const imports=Math.round(performance.now()-start);
 const routeIds=feed.routes.map(r=>r.id);
 assert.ok(routeIds.length);
 const options={routes:new Map(feed.routes.map(r=>[r.id,r])),hidden:new Set(),labels:true,grid:false,stop:null,focus:null,laneMode:'detailed'};
+const reform=process.env.ARTERI_REFORM;
 const experiment=process.env.ARTERI_ENVELOPES==='1';
 const w=1200,h=840,serviceIndex=servicesAtStops(feed),stationModel=resolveStations(feed);
 const locations=key==='transjakarta'?[
@@ -167,7 +168,7 @@ async function evaluate(target,{compileAtlas,DiagramView,inkScene},engine){
     if(stage==='reserves')stages.reserves=data;
     if(stage==='cartographic')stages.cartographic=data.corridors.map(({a,b,points,routes,estimate},id)=>({id,a,b,points,routes,estimate}));
   }:null;
-  const layout=await compileAtlas(feed,routeIds,undefined,undefined,null,{engine,profile,audit});
+  const layout=await compileAtlas(feed,routeIds,undefined,undefined,null,{engine,profile,audit,reform:target==='candidate'&&reform});
   const compileMs=Math.round(performance.now()-begin);
   const maxRssMiB=Math.round(process.resourceUsage().maxRSS/1024);
   const semanticResult=semantic(layout);
@@ -205,12 +206,12 @@ async function evaluate(target,{compileAtlas,DiagramView,inkScene},engine){
     const then=performance.now();
     const ink=inkScene(layout,opt,w,h,cam,t=>t.length*6.3);
     const frameMs=Math.round((performance.now()-then)*10)/10;
-    const focusAudit=target==='candidate'&&label==='csw-asean-blok-m';
+    const focusAudit=target==='candidate'&&!reform&&label==='csw-asean-blok-m';
     const final=finalInkAudit(ink,w,h,focusAudit);
     const {events:conflicts,stationEvents,...finalInk}=final;
     const view={width:w,height:h,layout,cam,base:{k:base},opt,ctx:{measureText:t=>({width:t.length*6.3})}};
     stats.locations[label]={...metrics(layout,cam,ink),frameMs,finalInk};
-    if(target==='candidate'&&center){
+    if(target==='candidate'&&center&&!reform){
       const control=inkScene(layout,{...opt,junctionAudit:'independent'},w,h,cam,t=>t.length*6.3);
       assert.deepEqual(control.lines.map(l=>l.points),ink.lines.map(l=>l.points),'fixed corridor geometry');
       const endpoints=scene=>scene.joins.map(l=>[l.audit.node,l.audit.arcs,l.audit.endpoints]);
@@ -265,6 +266,38 @@ async function evaluate(target,{compileAtlas,DiagramView,inkScene},engine){
           (e.connector?'#853bc1':'#dd4a2f')+'" opacity=".72"/>').join('');
         await writeFile(join(out,key+'-'+label+'-conflicts.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'">'+
           ink.lines.map(l=>'<polyline points="'+l.points.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#697480" opacity=".42"/>').join('')+dots+'</svg>');
+      }
+    }
+    if(reform&&target==='candidate'&&label==='csw-asean-blok-m'){
+      const names=['P00017','G00012','G00087','G00584','G00728','B06578P','B06579P','B08540P'];
+      const nodes=new Map(layout.stops.flatMap(s=>s.stopIds.map(id=>[id,s])));
+      const anchors=names.map(id=>nodes.get(id)?.pos);
+      assert.ok(anchors.every(Boolean));
+      const [
+        x0,y0,x1,y1
+      ]=[Math.min(...anchors.map(p=>p[0])),Math.min(...anchors.map(p=>p[1])),
+        Math.max(...anchors.map(p=>p[0])),Math.max(...anchors.map(p=>p[1]))];
+      const W=Math.max(w,Math.ceil((x1-x0)*cam.k+420)),H=Math.max(h,Math.ceil((y1-y0)*cam.k+360));
+      const expanded={...view,width:W,height:H,cam:{...cam,x:W/2-(x0+x1)*cam.k/2,y:H/2-(y0+y1)*cam.k/2}};
+      const all=inkScene(layout,opt,W,H,expanded.cam,t=>t.length*6.3);
+      const byStroke=new Map([...all.lines,...all.joins].map(l=>[l.id,l.points]));
+      stats.locations[label].expanded={viewport:[W,H],camera:expanded.cam,
+        routes:new Set(all.lines.flatMap(l=>l.routes)).size,
+        anchors:Object.fromEntries(names.map((id,i)=>[id,anchors[i]])),
+        finalInk:finalInkAudit(all,W,H)};
+      await writeFile(join(out,key+'-'+label+'-expanded.svg'),
+        DiagramView.prototype.svg.call(expanded,key+' / CSW–ASEAN–Blok M'));
+      stats.traces=[];
+      for(const trip of traceIds){
+        const selection=selectedPattern(trip),p=feed.patterns.find(p=>p.tripIds.includes(trip));
+        const selected={...opt,...selection};
+        const rendered=inkScene(layout,selected,W,H,expanded.cam,t=>t.length*6.3);
+        const bright=[...rendered.lines,...rendered.joins].filter(l=>l.alpha===1);
+        assert.ok(bright.length,trip);
+        for(const line of bright)assert.deepEqual(line.points,byStroke.get(line.id),trip+' kept geometry');
+        stats.traces.push({trip,route:p.route,calls:p.stops.map((id,i)=>[id,p.access[i]]),localStrokes:bright.length});
+        await writeFile(join(out,key+'-'+label+'-trace-'+trip+'.svg'),
+          DiagramView.prototype.svg.call({...expanded,opt:selected},'Route tracing / '+trip));
       }
     }
     const svg=DiagramView.prototype.svg.call(view,key+' / '+label+' / '+target);

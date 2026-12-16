@@ -292,7 +292,7 @@ async function loadFile(file,base=false,isDemo=false){
       const other=layers.filter(l=>l.id!=='base');
       const layer={id:'base',label:saved.feed.name,feed:saved.feed,enabled:true};
       if(other.length){await updateLayers([layer,...other]);return;}
-      const recompile=LEGACY.includes(saved.engine);
+      const recompile=LEGACY.includes(saved.engine)||saved.layout.engine!=='movement-layout';
       layers=[layer];start('restore');loadFeed(saved.feed,false);state.workerHasFeed=false;state.hidden=new Set(saved.hidden||[]);
       if(['compact','detailed'].includes(saved.display?.mode))state.laneMode=saved.display.mode;
       if(typeof saved.display?.grid==='boolean')state.grid=saved.display.grid;
@@ -326,7 +326,7 @@ function validSave(project){
     Array.isArray(f.stops)&&f.stops.every(s=>typeof s?.id==='string'&&typeof s.name==='string'&&pt(s.xy)&&Array.isArray(s.routes)&&Array.isArray(s.transfers))&&
     Array.isArray(f.geometry)&&f.geometry.length>0&&f.geometry.every(g=>Array.isArray(g?.coords)&&g.coords.length>=2&&g.coords.every(pt))&&
     Array.isArray(f.groups)&&Array.isArray(f.warnings)&&Array.isArray(f.patterns)&&f.patterns.every(p=>Array.isArray(p?.stops))&&
-    (project.engine!==ENGINE||l.engine==='arteri-default'&&validReference(l.reference))&&l.stats&&Array.isArray(l.bounds)&&l.bounds.length===4&&l.bounds.every(Number.isFinite)&&
+    (project.engine!==ENGINE||['arteri-default','movement-layout'].includes(l.engine)&&validReference(l.reference))&&l.stats&&Array.isArray(l.bounds)&&l.bounds.length===4&&l.bounds.every(Number.isFinite)&&
     Array.isArray(l.stops)&&l.stops.every((s,i)=>s?.id===i&&pt(s.pos)&&typeof s.name==='string'&&Array.isArray(s.stopIds)&&Array.isArray(s.routes)&&(s.stations==null||Array.isArray(s.stations)&&s.stations.every(a=>pt(a?.pos)&&Array.isArray(a.routes)&&(a.node==null||idx(a.node))))&&
       (s.bearings==null||Array.isArray(s.bearings)&&s.bearings.every(k=>Array.isArray(k)&&typeof k[0]==='string'&&Array.isArray(k[1])&&k[1].every(pt))))&&
     Array.isArray(l.corridors)&&l.corridors.every(c=>Array.isArray(c?.routes)&&Array.isArray(c.points)&&c.points.length>=2&&c.points.every(pt)&&
@@ -334,7 +334,7 @@ function validSave(project){
         (c.lanes.side==null||['main','forward','reverse'].every(side=>Array.isArray(c.lanes.side[side])&&c.lanes.side[side].every(id=>c.routes.includes(id))))))&&
     (l.patternPaths==null||typeof l.patternPaths==='object'&&!Array.isArray(l.patternPaths)&&Object.values(l.patternPaths).every(
       walk=>Array.isArray(walk)&&walk.every(k=>Number.isSafeInteger(k)&&k!==0&&Math.abs(k)<=l.corridors.length)))&&
-    (project.engine!==ENGINE||['compact','detailed'].every(mode=>Array.isArray(l.laneSlots?.[mode])&&
+    (project.engine!==ENGINE||l.engine==='movement-layout'&&validMovementSave(l,pt)||['compact','detailed'].every(mode=>Array.isArray(l.laneSlots?.[mode])&&
       l.laneSlots[mode].length===l.corridors.length&&l.laneSlots[mode].every((slots,i)=>
         Array.isArray(slots)&&slots.length===l.corridors[i].routes.length&&slots.every(Number.isFinite))))&&
     (l.stationGroups==null||Array.isArray(l.stationGroups)&&l.stationGroups.every(g=>typeof g?.name==='string'&&
@@ -342,6 +342,17 @@ function validSave(project){
     (l.grid==null||Number.isFinite(l.grid.step)&&l.grid.step>0)&&
     (l.overview==null||(l.stable===true&&Array.isArray(l.overview.routes)&&l.overview.routes.every(r=>typeof r==='string'))||Array.isArray(l.overview.bounds)&&l.overview.bounds.length===4&&l.overview.bounds.every(Number.isFinite)&&Array.isArray(l.overview.routes)&&Array.isArray(l.overview.corridors)&&l.overview.corridors.every(c=>Array.isArray(c?.routes)&&Array.isArray(c.points)&&c.points.length>=2&&c.points.every(pt))&&Array.isArray(l.overview.stops)&&l.overview.stops.every(n=>Number.isInteger(n?.id)&&l.stops[n.id]&&pt(n.pos)&&Array.isArray(n.routes)&&Array.isArray(n.stopIds)&&typeof n.name==='string'))&&
     (project.hidden==null||Array.isArray(project.hidden))&&(project.layoutRoutes==null||Array.isArray(project.layoutRoutes));
+}
+function validMovementSave(layout,point){
+  const scene=layout.movementScene;
+  const path=l=>Array.isArray(l?.box)&&l.box.length===4&&l.box.every(Number.isFinite)&&
+    Array.isArray(l.points)&&l.points.length>=2&&l.points.every(point);
+  return scene?.version===1&&Array.isArray(scene.lanes)&&scene.lanes.every(l=>path(l)&&typeof l.route==='string'&&
+    Array.isArray(l.sourceEdges)&&l.sourceEdges.every(i=>Number.isSafeInteger(i)&&i>=0&&i<layout.corridors.length))&&
+    Array.isArray(scene.joins)&&scene.joins.every(l=>path(l)&&typeof l.route==='string'&&
+      Array.isArray(l.patterns)&&l.patterns.every(Number.isSafeInteger))&&
+    Array.isArray(scene.overview)&&scene.overview.every(l=>path(l)&&Array.isArray(l.routes))&&
+    layout.stops.every(s=>s.stations.every(a=>Array.isArray(a.marks)&&a.marks.every(m=>typeof m.route==='string'&&point(m.pos))));
 }
 function loadFeed(feed,example){
   if(feed.routes.some(r=>r.sourceColor&&r.diagramColor!==r.sourceColor))feed={...feed,routes:feed.routes.map(r=>({...r,diagramColor:r.sourceColor||r.diagramColor||r.color}))};
