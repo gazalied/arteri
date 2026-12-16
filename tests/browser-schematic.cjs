@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 
 const [out,feed='src/assets/demo.zip']=process.argv.slice(2);
 const host=process.env.ARTERI_TEST_URL||'http://127.0.0.1:8133/arteri/';
-const engine='arteri-default';
+const engine=process.env.ARTERI_TEST_ENGINE||'arteri-default';
 
 async function begin(browser,mobile=false){
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},
@@ -87,8 +87,11 @@ async function desktop(browser){
   assert.equal(await page.locator('#compactView').getAttribute('aria-pressed'),'true');
   await page.locator('#detailedView').click();
   const locality=await page.evaluate(async()=>{
-    const map=window.qaDiagram,original={...map.cam};
-    const center={x:5581.963205749719+(map.width-1200)/2,y:3214.5204385755087+(map.height-840)/2,k:53.333333333333336};
+    const map=window.qaDiagram;
+    const anchor=map.layout.stops.find(s=>s.stopIds.includes('G00012'))?.pos;
+    const center=map.layout.movementScene&&anchor?{x:map.width/2-anchor[0]*53.333333,y:map.height/2-anchor[1]*53.333333,k:53.333333}:
+      {x:5581.963205749719+(map.width-1200)/2,y:3214.5204385755087+(map.height-840)/2,k:53.333333333333336};
+    window.qaCswCamera=center;
     const measure=async cam=>{
       if(map.frame)await new Promise(resolve=>requestAnimationFrame(resolve));
       map.cam=cam;
@@ -102,10 +105,11 @@ async function desktop(browser){
     };
     const firstCanvasWorkMs=await measure(center),pan=[];
     for(let i=0;i<20;i++)pan.push(await measure({...center,x:center.x+(i*13%41)-20,y:center.y+(i*7%29)-14}));
-    await measure(original);
+    await measure(center);
     pan.sort((a,b)=>a-b);
     return {viewport:[map.width,map.height],firstCanvasWorkMs,pan:{samples:pan.length,median:pan[9],p95:pan[18]}};
   });
+  await page.screenshot({path:join(out,'csw-browser.png')});
   await page.locator('#search').fill('1B');
   await page.locator('#entries .route-main').first().click();
   await page.locator('#inspector').waitFor();

@@ -1,7 +1,7 @@
 name: Schematic benchmark
 on:
   push:
-    branches: [urban-dev/pre-beta-1]
+    branches: [urban-dev/pre-beta-1, urban-dev/targeted-reform-iv]
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,9 @@ jobs:
           node tests/stations.mjs
           node tests/junction-stations.mjs
       - name: Bundle layout fixtures
-        run: node tests/bundle-layout.mjs
+        run: |
+          node tests/bundle-layout.mjs
+          node tests/movement-layout.mjs
       - name: Exercise the bundled LOOM WebAssembly pipeline
         run: |
           mkdir -p tests/tmp/feed
@@ -53,8 +55,13 @@ jobs:
       - name: Compare real networks
         run: |
           export ARTERI_AUDIT_COMMIT="$GITHUB_SHA"
-          export ARTERI_ENVELOPES=1
-          node tools/csw-provenance.mjs review/input/transjakarta.zip review/output/l13e-provenance.json
+          if [ "$GITHUB_REF_NAME" = urban-dev/targeted-reform-iv ]; then
+            export ARTERI_REFORM=channels
+            node tests/movement-layout.mjs review/output/fixtures
+          else
+            export ARTERI_ENVELOPES=1
+            node tools/csw-provenance.mjs review/input/transjakarta.zip review/output/l13e-provenance.json
+          fi
           node tests/envelope-refinement.mjs
           status=0
           node --expose-gc tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta || status=1
@@ -97,6 +104,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8133/arteri/ -o /dev/null
+          if [ "$GITHUB_REF_NAME" = urban-dev/targeted-reform-iv ]; then export ARTERI_TEST_ENGINE=movement-layout; fi
           node tests/browser-schematic.cjs review/output review/input/transjakarta.zip
       - name: Archive render evidence
         if: always()

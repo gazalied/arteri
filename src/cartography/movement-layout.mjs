@@ -13,11 +13,9 @@ const interpolate=(a,b,t)=>add(a,sub(b,a),t);
 const edgeIndex=arc=>Math.abs(arc)-1;
 const armPair=(a,b)=>a<b?a+':'+b:b+':'+a;
 const angle=v=>Math.atan2(v[1],v[0]);
-const angularDistance=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const selected=(arc,end)=>arc>0?end:1-end;
 const armFor=(arc,end)=>2*edgeIndex(arc)+selected(arc,end);
 const side=(end)=>end===0?1:-1;
-const arriving=(edge,end)=>end===0?-edge-1:edge+1;
 
 function measure(points){
   const distances=[0];

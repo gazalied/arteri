@@ -32,6 +32,7 @@ jobs:
           node tests/field.mjs
           node tests/stations.mjs
           node tests/junction-stations.mjs
+          node tests/movement-layout.mjs
           node tools/build.mjs
           test -s dist/index.html
           test -s dist/assets/demo.zip

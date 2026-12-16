@@ -23,7 +23,7 @@ self.onmessage=async({data})=>{
     const progress=stage=>send('progress',{stage});
     const yieldToWorker=async()=>{await turn();if(version!==epoch)throw Error('Cancelled');};
     const preview=layout=>send('preview',{layout});
-    const layout=await compileAtlas(model,selection,progress,yieldToWorker,preview);
+    const layout=await compileAtlas(model,selection,progress,yieldToWorker,preview,{reform:'channels'});
     send('layout',{layout,ms:performance.now()-then});
   }catch(err){send('error',{message:err.message||String(err)});}
 };
