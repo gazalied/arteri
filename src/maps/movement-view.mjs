@@ -1,6 +1,9 @@
 import {routeColor} from '../transit/feed.mjs';
 import {movementStyle} from '../cartography/movement-layout.mjs';
 import {displayStopName} from '../app/display-names.mjs';
+import {connectedBoardingLanes} from '../cartography/boarding-composition.mjs';
+import {occupiedInk} from '../cartography/junction-connectors.mjs';
+import {designColor} from '../cartography/design-style.mjs';
 
 const cache=new WeakMap();
 const cellSize=12;
@@ -27,7 +30,10 @@ function nearby({paths,cells},ext){
 export function movementView(layout,opt,w,h,cam,measure,T){
   const {hidden,focus,dark}=opt,scene=layout.movementScene;
   const {k,x,y,ratio=1}=cam;
-  const overview=ratio<2.55&&!opt.all,district=!overview&&(ratio<6.4||k<22)&&!opt.all;
+  const design=opt.styleConfig??layout.styleConfig;
+  const limits=design?.scale??{network:2.55,locality:6.4,details:22};
+  const overview=ratio<limits.network&&!opt.all,district=!overview&&(ratio<limits.locality||k<limits.details)&&!opt.all;
+  if(design)T={...T,paper:dark?design.background.night:design.background.color};
   const mode=opt.laneMode==='detailed'?'detailed':'compact';
   const aggregate=overview||district&&mode==='compact';
   let indexed=cache.get(layout);
@@ -36,12 +42,13 @@ export function movementView(layout,opt,w,h,cam,measure,T){
       ordinals:new Map(Object.keys(layout.patternPaths).map((key,i)=>[key,i]))};
     cache.set(layout,indexed);
   }
-  const stroke=Math.min(8.3,Math.max(.70,k*movementStyle.stroke));
-  const separator=Math.min(1.6,k*movementStyle.casing);
+  const sparse=design&&opt.routes.size-hidden.size===1;
+  const stroke=Math.min(8.3,Math.max(sparse?1.75:.70,k*(design?.routes.width??movementStyle.stroke)));
+  const separator=Math.min(1.6,k*(design?.routes.casing??movementStyle.casing));
   const position=([a,b])=>[x+a*k,y+b*k];
   const ext=[(-12-x)/k,(-12-y)/k,(w+12-x)/k,(h+12-y)/k];
   const overlap=(a,b)=>a[0]<=b[2]&&a[1]<=b[3]&&a[2]>=b[0]&&a[3]>=b[1];
-  const tint=id=>routeColor(opt.routes.get(id)?.diagramColor,dark);
+  const tint=id=>design?designColor(design,opt.routes.get(id),id,dark):routeColor(opt.routes.get(id)?.diagramColor,dark);
   const emphasis=new Set(opt.attention?.routes??(focus?[focus]:[]));
   const attention=Boolean(opt.attention||focus),shown=new Set(),brightStops=new Set(opt.attention?.stops??[]);
   function visiblePath(l,isJoin){
@@ -54,7 +61,8 @@ export function movementView(layout,opt,w,h,cam,measure,T){
     const mute=attention&&!lit,route=l.route,main=[0,1,2,12].includes(Number(opt.routes.get(route)?.type));
     shown.add(route);
     return [{...l,points:l.points.map(position),routes:[route],color:mute?T.muted:tint(route),
-      width:mute?Math.min(stroke,1.25):stroke,alpha:mute?.14:1,top:lit?2:main?1:0,casing:!mute,bend:0}];
+      width:mute?Math.min(stroke,1.25):stroke,alpha:mute?.14:(design?.routes.opacity??1),
+      top:lit?3:isJoin&&design?.crossings.treatment==='junction-casing'?2:main?1:0,casing:!mute,bend:0}];
   }
   const grouped=aggregate?nearby(indexed.overview,ext).flatMap(l=>{
     if(!overlap(l.box,ext))return [];
@@ -68,6 +76,21 @@ export function movementView(layout,opt,w,h,cam,measure,T){
   const lines=[...grouped,...(!aggregate||attention?nearby(indexed.lanes,ext).flatMap(l=>visiblePath(l,false)):[])];
   const joins=!aggregate||attention?nearby(indexed.joins,ext).flatMap(l=>visiblePath(l,true)):[];
 
+  const detailed=mode==='detailed'&&!overview&&!district;
+  const occupied=design&&detailed?occupiedInk([...lines,...joins],separator,w,h):null;
+  function coversInk(box){
+    return occupied&&[...occupied(box)].some(item=>{
+      if(!overlap(box,item.box))return false;
+      let lo=0,hi=1;
+      for(let axis=0;axis<2;axis++){
+        const delta=item.b[axis]-item.a[axis],min=box[axis]-item.radius,max=box[axis+2]+item.radius;
+        if(!delta){if(item.a[axis]<min||item.a[axis]>max)return false;continue;}
+        const a=(min-item.a[axis])/delta,b=(max-item.a[axis])/delta;
+        lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+      }
+      return lo<=hi;
+    });
+  }
   const sorted=layout.stops.flatMap(node=>{
     const selected=node.id===opt.stop,hub=node.verified||node.routes.length>=4||!!node.parent,terminal=node.terminal;
     if(!selected&&!overlap([node.pos[0],node.pos[1],node.pos[0],node.pos[1]],ext))return [];
@@ -76,7 +99,7 @@ export function movementView(layout,opt,w,h,cam,measure,T){
     const rank=Number(selected)*10000+Number(!dim)*500+Number(hub)*80+Number(terminal)*30+node.routes.length;
     return [{node,selected,hub,terminal,dim,rank}];
   }).sort((a,b)=>b.rank-a.rank||a.node.id-b.node.id);
-  const stops=[],texts=[],badges=[],boxes=[],cells=new Set();
+  const stops=[],texts=[],badges=[],bars=[],boxes=[],cells=new Set();
   for(const m of sorted){
     const {node,hub,selected,dim}=m;
     const valid=route=>!hidden.has(route)&&(!opt.serviceIndex||node.stopIds.some(id=>opt.serviceIndex.get(id)?.has(route)));
@@ -87,41 +110,56 @@ export function movementView(layout,opt,w,h,cam,measure,T){
     const step=overview?26:district?13:8,key=Math.floor(p[0]/step)+':'+Math.floor(p[1]/step);
     if(cells.has(key)&&!selected)continue;
     cells.add(key);
-    const detailed=mode==='detailed'&&!overview&&!district;
-    const radius=selected?5:hub?3:2.2;
+    const radius=selected?5:design?design.stations.radius*(hub?1:.82):hub?3:2.2;
     const active=selected&&focus?marks.filter(m=>m.route===focus):marks;
     const visible=detailed&&active.length?active:[{pos:marks[Math.floor(marks.length/2)]?.pos??node.pos}];
-    const drawn=new Set();
+    const drawn=new Set(),local=[];
     for(const {route,pos} of visible){
       const point=position(pos),key2=point.map(x=>Math.round(x*2)).join(':');
       if(drawn.has(key2))continue;
       drawn.add(key2);
-      stops.push({...m,p:point,radius,stroke:route?tint(route):T.outline,alpha:dim?.28:1,route});
+      const style=design?.stations;
+      const directions=style?.directional==='triangle'&&route&&detailed&&node.bearings?.find(b=>b[0]===route)?.[1];
+      const arrow=directions?.length===1&&!hub?directions[0]:null;
+      const mark={...m,p:point,radius,stroke:route?tint(route):T.outline,alpha:dim?.28:1,route,arrow,
+        fill:style&&!dark?style.fill:undefined,outline:style?.outline};
+      stops.push(mark);local.push(mark);
     }
+    if(occupied&&!dim&&design.stations.shared==='connected-dots')
+      bars.push(...connectedBoardingLanes(local,k*(design.routes.width+design.routes.gap),occupied));
     if(!opt.labels||dim||(!hub&&!selected&&!m.terminal&&stops.length>80))continue;
-    const text=displayStopName(node.name),font=hub||selected?11:10,bold=hub||selected;
+    const text=displayStopName(node.name),bold=hub||selected,font=design?design.labels.size-Number(!bold):bold?11:10;
     const width=measure(text,font,bold)+5;
-    for(const [dx,dy] of [[8,-10],[8,11],[-width-8,-10],[-width-8,11],[8,-19],[-width-8,19]]){
+    for(const [dx,dy] of [[8,-10],[8,11],[-width-8,-10],[-width-8,11],[-width/2,-13],[-width/2,15],
+      [8,-21],[-width-8,21],[10,-30],[-width-10,30],[15,1],[-width-15,1]]){
       const X=p[0]+dx,Y=p[1]+dy,box=[X-2,Y-7,X+width,Y+7];
-      if(!selected&&(box[0]<4||box[1]<4||box[2]>w-4||box[3]>h-4||boxes.some(old=>overlap(old,box))))continue;
+      if(!selected&&(box[0]<4||box[1]<4||box[2]>w-4||box[3]>h-4||boxes.some(old=>overlap(old,box))||coversInk(box)))continue;
       boxes.push(box);texts.push({text,x:X,y:Y,font,bold,box,id:node.id,ids:[node.id]});break;
     }
   }
-  if(opt.labels&&!overview){
+  if(opt.labels&&!overview&&design?.labels.badges!==false){
     const tagged=new Set();
     for(const l of lines){
       if(l.alpha<.8||tagged.has(l.route))continue;
       for(let i=1;i<l.points.length;i++){
         const [a,b]=[l.points[i-1],l.points[i]],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
-        const text=opt.routes.get(l.route)?.code??l.route,size=10,width=measure(text,size,true)+5;
+        const text=opt.routes.get(l.route)?.code??l.route,size=design?Math.max(9,design.labels.size-1):10,width=measure(text,size,true)+5;
         if(length<width+12)continue;
-        const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2-7,box=[x-width/2,y-7,x+width/2,y+7];
-        if(box[0]<6||box[1]<6||box[2]>w-6||box[3]>h-6||boxes.some(old=>overlap(old,box)))continue;
-        boxes.push(box);tagged.add(l.route);
-        badges.push({x,y,r:0,dx:1,dy:0,size,box,tags:[{text,color:l.color,id:l.route,from:-width/2}]});break;
+        const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,offset=design?l.width/2+9:7;
+        const normal=[-(b[1]-a[1])/length,(b[0]-a[0])/length];
+        const positions=design?[[x+normal[0]*(offset+width/2),y+normal[1]*offset],
+          [x-normal[0]*(offset+width/2),y-normal[1]*offset]]:[[x,y-offset]];
+        for(const [px,py] of positions){
+          const box=[px-width/2,py-7,px+width/2,py+7];
+          if(box[0]<6||box[1]<6||box[2]>w-6||box[3]>h-6||boxes.some(old=>overlap(old,box))||coversInk(box))continue;
+          boxes.push(box);tagged.add(l.route);
+          badges.push({x:px,y:py,r:0,dx:1,dy:0,size,box,tags:[{text,color:l.color,id:l.route,from:-width/2,width}]});
+          break;
+        }
+        if(tagged.has(l.route))break;
       }
     }
   }
-  return {T,separator,lines,joins,stops,texts,badges,bars:[],stations:[],arrows:[],grid:null,mode,
+  return {T,design,separator,lines,joins,stops,texts,badges,bars,stations:[],arrows:[],grid:null,mode,
     level:overview?'Network':district?'Area':'Local',locality:!overview&&!district,overview,district,displayed:shown.size};
 }

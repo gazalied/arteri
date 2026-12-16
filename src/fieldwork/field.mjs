@@ -90,7 +90,7 @@ export function fieldTools(api){
     tool=which;toolState();info('');
     $('settingsToggle').setAttribute('aria-pressed',String(which==='layers'));
     $('fieldSheet').hidden=tool==='map';$('fieldTapTip').hidden=!edit;
-    if(which!=='layers')$('settingsActions').append($('exportMenu'));
+    if(which!=='layers')$('settingsActions').append($('mapStyleControls'),$('exportMenu'));
     if(tool==='map'){overlay();return;}
     api.closeMapPanels(which==='layers');
     const [icon,kicker,head]=title[which];$('fieldEmblem').replaceChildren(glyph(icon));$('fieldEyebrow').textContent=kicker;
@@ -574,7 +574,7 @@ export function fieldTools(api){
       btn(api.dark()?'Light theme':'Dark theme',()=>{api.setTheme(!api.dark());render();}),
       btn('About',api.about)));
     const exportBox=$('exportMenu');exportBox.classList.add('settings-export');
-    out.push(el('hr','field-separator'),exportBox);
+    out.push(el('hr','field-separator'),$('mapStyleControls'),exportBox);
     updateSettings();
     return out;
   }

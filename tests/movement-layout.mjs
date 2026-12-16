@@ -2,11 +2,35 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {movementChannels} from '../src/cartography/movement-channels.mjs';
 import {resolveMovementScene,movementStyle} from '../src/cartography/movement-layout.mjs';
+import {defaultDesign,movementDimensions} from '../src/cartography/design-style.mjs';
+const renderStyle=process.env.ARTERI_REFORM_V==='1'?movementDimensions(defaultDesign):movementStyle;
 
 const services=n=>Array.from({length:n},(_,i)=>'S'+(i+1));
 const trunk=services(10),bank=services(12),through=services(5),branches=services(8).slice(5);
 const fan=Object.fromEntries([...through.map(id=>[id,[1,2]]),...branches.map(id=>[id,[1,3]])]);
 const fixtures={
+  isolated:{positions:[[0,0],[18,0]],edges:[[0,1]],walks:{S1:[1]}},
+  'incidental-bends':{
+    positions:[[0,0],[18,0]],edges:[[0,1,[[3,1],[5,0],[8,1.1],[11,0],[14,.8]]]],walks:{S1:[1]},
+  },
+  'paired-services':{
+    positions:[[0,0],[12,0]],edges:[[0,1]],walks:{S1:[1],S2:[-1]},
+    calls:[{node:0,routes:['S1'],name:'Eastbound'},{node:1,routes:['S2'],name:'Westbound'}],
+  },
+  'five-lanes':{
+    positions:[[0,0],[12,0]],edges:[[0,1]],walks:Object.fromEntries(services(5).map(id=>[id,[1]])),
+  },
+  loop:{
+    positions:[[0,0],[7,0],[7,7],[0,7]],edges:[[0,1],[1,2],[2,3],[3,0]],walks:{S1:[1,2,3,4,1]},
+  },
+  'distinct-roads':{
+    positions:[[0,0],[12,0],[0,2],[12,2]],edges:[[0,1],[2,3]],walks:{S1:[1],S2:[2]},
+  },
+  'missing-shape':{positions:[[0,0],[15,0]],edges:[[0,1,[],true]],walks:{S1:[1]}},
+  interchange:{
+    positions:[[-8,0],[0,0],[8,0],[0,-6],[0,6]],edges:[[0,1],[1,2],[3,1],[1,4]],
+    walks:{S1:[1,2],S2:[3,4]},calls:[{node:1,routes:['S1','S2'],name:'Central interchange'}],
+  },
   straight:{
     positions:[[-8,0],[0,0],[8,0]],
     edges:[[0,1],[1,2]],walks:Object.fromEntries(trunk.map(id=>[id,[1,2]])),
@@ -50,7 +74,7 @@ function input(fixture){
   const {positions,edges,walks}=fixture;
   const routes=edges.map(()=>[]);
   for(const [route,walk] of Object.entries(walks))for(const arc of walk)routes[Math.abs(arc)-1].push(route);
-  const corridors=edges.map(([a,b,via=[]],i)=>({a,b,points:[positions[a],...via,positions[b]],routes:[...new Set(routes[i])]}));
+  const corridors=edges.map(([a,b,via=[],estimate=false],i)=>({a,b,points:[positions[a],...via,positions[b]],routes:[...new Set(routes[i])],estimate}));
   return {corridors,patternPaths:walks,patternRoutes:Object.fromEntries(Object.keys(walks).map(id=>[id,id]))};
 }
 
@@ -63,7 +87,7 @@ const render=(title,fixture,scene)=>{
   const color=id=>palette[(Number(id.slice(1))-1)%palette.length];
   const lines=[...scene.lanes,...scene.joins];
   const stroke=paint=>lines.map(l=>'<polyline points="'+l.points.map(point).join(' ')+'" stroke="'+(paint?color(l.route):'#faf9f5')+
-    '" stroke-width="'+(scale*(movementStyle.stroke+(paint?0:movementStyle.casing))).toFixed(2)+'"/>').join('');
+    '" stroke-width="'+(scale*(renderStyle.stroke+(paint?0:renderStyle.casing))).toFixed(2)+'"'+(l.estimate?' stroke-dasharray="8 4"':'')+'/>').join('');
   const stops=(fixture.calls??[]).flatMap(call=>call.routes.map(route=>{
     const p=scene.nodeMarks.get(call.node)?.get(route);
     if(!p)return '';
@@ -79,8 +103,8 @@ const render=(title,fixture,scene)=>{
 const folder=process.argv[2];
 if(folder)await mkdir(folder,{recursive:true});
 for(const [name,fixture] of Object.entries(fixtures)){
-  const model=input(fixture),scene=resolveMovementScene(model);
-  assert.deepEqual(scene,resolveMovementScene(model),name+' must be deterministic');
+  const model=input(fixture),scene=resolveMovementScene(model,renderStyle);
+  assert.deepEqual(scene,resolveMovementScene(model,renderStyle),name+' must be deterministic');
   assert.equal(scene.diagnostics.covered,Object.keys(fixture.walks).length);
   const byLane=new Map(scene.lanes.map(l=>[l.id,l]));
   const joins=new Map(scene.joins.flatMap(l=>l.patterns.map(p=>[JSON.stringify([p.key,p.from,p.to]),l])));
@@ -104,13 +128,19 @@ for(const [name,fixture] of Object.entries(fixtures)){
     assert.equal(scene.diagnostics.runs,1,'intermediate boarding leaves the trunk intact');
     assert.equal(scene.joins.length,0);
     for(const lanes of [0,1].map(i=>scene.lanes.filter(l=>l.segment===i))){
-      for(let j=1;j<lanes.length;j++)assert.ok(Math.abs(lanes[j].points[0][1]-lanes[j-1].points[0][1]-movementStyle.pitch)<1e-7);
+      for(let j=1;j<lanes.length;j++)assert.ok(Math.abs(lanes[j].points[0][1]-lanes[j-1].points[0][1]-renderStyle.pitch)<1e-7);
     }
   }
   if(name==='turn'){
     assert.equal(scene.diagnostics.relaxed.length,0,'wide turn must have a feasible shared radius');
     assert.ok(scene.orders[0].radii.every(r=>r>scene.orders[0].half));
   }
+  if(name==='missing-shape')assert.ok(scene.lanes.every(lane=>lane.estimate));
+  if(name==='interchange'){
+    assert.equal(scene.nodeMarks.get(1).size,2);
+    assert.ok(scene.joins.every(join=>join.patterns.every(pattern=>pattern.key===join.route)));
+  }
+  if(name==='distinct-roads')assert.equal(scene.joins.length,0);
   if(folder)await writeFile(folder+'/'+name+'.svg',render(name,fixture,scene));
 }
 // A whole local shuttle can fall within one abstraction cell.
@@ -121,4 +151,4 @@ const resolved=resolveMovementScene(mapped.layout,undefined,mapped.spacing);
 assert.equal(resolved.diagnostics.covered,1);
 assert.equal(mapped.layout.patternPaths.S1.length,2);
 assert.ok(mapped.terminalSources.get('S1').has(2));
-console.log('Movement geometry verified in eight fixtures and a sub-cell shuttle');
+console.log('Movement geometry verified in '+Object.keys(fixtures).length+' fixtures and a sub-cell shuttle');
