@@ -10,6 +10,8 @@ Small lane banks are evaluated across both adjacent junctions. Direction-aware l
 
 The bundled JSON documents in `src/assets/styles/` are the editable style examples. `design-style.mjs` validates schema v1 and separates config fields used by compilation from paint changes. The engine retains the Reform IV channel substrate and bounded regional spacing. Dense clusters are still routed with local port and curve construction. Global lane ordering, global spacing guarantees, verified physical footprints and comparable all-region visual improvement remain unresolved. Owner visual acceptance is pending.
 
+The first bundled desktop check exposed a long main-thread geographic composition step. A separate worker now computes offsets while the map opens using original shapes. If the worker fails, the original shapes stay visible. A late result from an obsolete feed or style cannot replace the current geometry.
+
 ## Reproduce
 
 The control is Reform IV commit `02433fa7a992a20b6dd96390a70bae7cab43ed6c`. Use Node 22 or later. Inputs are the original pinned feed ZIPs. The repository and preview do not distribute these ZIPs.

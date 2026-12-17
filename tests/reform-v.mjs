@@ -9,6 +9,7 @@ import {occupiedInk} from '../src/cartography/junction-connectors.mjs';
 import {unzipTables,makeNetwork} from '../src/transit/feed.mjs';
 import {compileAtlas} from '../src/cartography/atlas.mjs';
 import {inkScene} from '../src/maps/diagram.mjs';
+import {GeographicView} from '../src/maps/geographic.mjs';
 import {diagramPoint} from '../src/maps/viewport.mjs';
 
 const design=normalizeDesign({schemaVersion:1,name:'Example',background:{color:'#ffffff'},routes:{colors:{S1:'#008844'}}});
@@ -48,6 +49,28 @@ assert.equal(resolved[3],feed.geometry[3],'crossing alone cannot establish a sha
 assert.deepEqual(resolved[0].coords[0],track[0]);
 for(const [i,geometry] of resolved.entries())for(const [k,xy] of geometry.coords.entries())
   assert.ok(Math.hypot(...diagramPoint(xy,{origin:feed.geometry[i].coords[k],offset:[0,0],unit:1}))<=10.01);
+
+const workers=[],oldWorker=globalThis.Worker;
+try{
+  globalThis.Worker=class {
+    constructor(){workers.push(this);}
+    postMessage(){}
+    terminate(){this.stopped=true;}
+  };
+  const geo=new GeographicView(null,{});
+  geo.feed=feed;geo.features=()=>{};
+  assert.equal(geo.geographicPaths(defaultDesign),feed.geometry,'source map draws before composition');
+  const shapeStyle=normalizeDesign({schemaVersion:1,name:'Different geometry',geographic:{displacement:12}});
+  assert.equal(geo.geographicPaths(shapeStyle),feed.geometry);
+  assert.ok(workers[0].stopped,'a superseded display job is cancelled');
+  workers[0].onmessage({data:[[0,resolved[0].coords]]});
+  assert.equal(geo.geographicPaths(shapeStyle),feed.geometry,'stale offsets cannot reach the map');
+  workers[1].onmessage({data:[[0,resolved[0].coords]]});
+  assert.deepEqual(geo.geographicPaths(shapeStyle)[0],resolved[0]);
+}finally{
+  if(oldWorker)globalThis.Worker=oldWorker;
+  else delete globalThis.Worker;
+}
 
 const unzip=createRequire(import.meta.url)('../src/vendor/fflate.js');
 const demo=makeNetwork(unzipTables(await readFile(new URL('../src/assets/demo.zip',import.meta.url)),unzip),'demo');
