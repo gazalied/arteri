@@ -1,3 +1,4 @@
+import {defaultDesign,movementDimensions,normalizeDesign} from './design-style.mjs';
 import {movementChannels} from './movement-channels.mjs';
 import {resolveMovementScene} from './movement-layout.mjs';
 import {laneReserves,compileLaneSlots} from './lane-ink.mjs';
@@ -269,7 +270,7 @@ const deflate=(roads,lanes)=>roads.map(({a,b,points,routes,estimate,rampTurn},i)
 // Sub-grid links have no visible length. Contract the link in the graph as
 // well, so dropping it from the drawing cannot break a trip at that spot.
 // A crossing with no shared edge is never contracted.
-export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{profile=null,audit=null,trace=false,reform=false}={}){
+export async function compileAtlas(feed,selection,report=()=>{},yielding=async()=>{},preview=null,{profile=null,audit=null,trace=false,reform=false,design=null}={}){
   let previous=performance.now();
   function measure(stage){
     const current=performance.now();
@@ -321,8 +322,9 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   if(reform){
     report({name:'Resolve schematic corridors and movements',percent:86});
     await yielding();
-    const abstract=reform==='channels'?movementChannels(slotInput):null;
-    const scene=resolveMovementScene(abstract?.layout??slotInput,undefined,abstract?.spacing);
+    const activeDesign=reform==='reform-v'?(design?normalizeDesign(design):defaultDesign):null;
+    const abstract=reform==='channels'||activeDesign?movementChannels(slotInput):null;
+    const scene=resolveMovementScene(abstract?.layout??slotInput,activeDesign?movementDimensions(activeDesign):undefined,abstract?.spacing);
     if(abstract){
       for(const lane of scene.lanes)lane.sourceEdges=[...abstract.sources[lane.segment].get(lane.route)];
       Object.assign(scene.diagnostics,abstract.diagnostics);
@@ -358,7 +360,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
     measure('movementScene');
     return {style:'corridors',engine:'movement-layout',grid:{step:1},completeNetwork:true,stable:true,reference,
       bounds:scene.bounds,corridors,stops,stats,stationGroups:complexes,patternPaths:paths,patternRoutes,
-      movementScene:packed,design:{...scene.diagnostics,relaxed:scene.diagnostics.relaxed.length}};
+      movementScene:packed,styleConfig:activeDesign,design:{...scene.diagnostics,relaxed:scene.diagnostics.relaxed.length}};
   }
 
   const reserves=laneReserves(slotInput);

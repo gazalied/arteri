@@ -85,7 +85,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
   if(layout.movementScene){
     const scene=movementView(layout,opt,w,h,cam,measure,T);
     if(opt.stationModel&&opt.serviceIndex&&!scene.overview){
-      scene.stations=schematicStations(scene.stops,scene.lines,scene.joins,opt,w,h,scene.separator);
+      scene.stations=schematicStations(scene.stops,scene.lines,scene.joins,opt,w,h,scene.separator,scene.design);
     }
     if(opt.grid&&!opt.all)scene.grid=lattice(layout,cam,w,h);
     return scene;
@@ -348,7 +348,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
   const arrows=pickArrows(directionCandidates,calls,stops,texts,badges,tint(focus),w,h);
   return {T,separator,lines,joins,stops,bars,stations,texts,badges,arrows,grid,mode,level,overview,district,locality,displayed:seenRoutes.size};
 }
-function schematicStations(stops,lines,joins,opt,w,h,separator){
+function schematicStations(stops,lines,joins,opt,w,h,separator,design){
   const groups=new Map();
   for(const mark of stops)for(const id of mark.node.stopIds){
     const station=opt.stationModel.byStop.get(id);
@@ -371,7 +371,7 @@ function schematicStations(stops,lines,joins,opt,w,h,separator){
     const services=stationServices(opt.serviceIndex,station.stopIds);
     const own=new Set(members.keys());
     if(!selected&&services.length<2)continue;
-    const options={selected,focus:opt.focus,pattern:opt.activePattern,hidden:opt.hidden,dark:opt.dark,maxDots:w<600?4:6};
+    const options={selected,focus:opt.focus,pattern:opt.activePattern,hidden:opt.hidden,dark:opt.dark,maxDots:w<600?4:6,design};
     const anchors=selected?[anchor,...marks.map(m=>m.p).filter(p=>p!==anchor)]:[anchor];
     search: for(const distance of selected?[21,34,54,76,104,130]:station.groupExtent?[21,32,44,60,76]:[21,32,44]){
       for(const attach of anchors)for(const [x,y] of [[0,-1],[0,1],[.85,-.6],[-.85,-.6],[.85,.6],[-.85,.6],[1,0],[-1,0]]){
@@ -519,7 +519,9 @@ function pathD(ps,round=true,radius=12){
   return d;
 }
 const ent=v=>String(v).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'})[x]);
-function font(ctx,n,bold){ctx.font=(bold?'700 ':'400 ')+n+'px "PT Sans", Arial, sans-serif';}
+function font(ctx,n,bold,family='PT Sans'){
+  ctx.font=(bold?'700 ':'400 ')+n+'px '+(family==='system-ui'?family:'"'+family+'"')+', Arial, sans-serif';
+}
 
 export class DiagramView {
   constructor(canvas,events){
@@ -643,7 +645,7 @@ export class DiagramView {
       ctx.setTransform(this.pixel,0,0,this.pixel,0,0);ctx.clearRect(0,0,w,h);
       if(!this.layout||!this.cam||!this.canvas.clientWidth)return;
       const ratio=this.base?this.cam.k/this.base.k:1;
-      const s=this.scene=inkScene(this.layout,this.opt,w,h,{...this.cam,ratio},(t,n,b)=>{font(ctx,n,b);return ctx.measureText(t).width;});
+      const s=this.scene=inkScene(this.layout,this.opt,w,h,{...this.cam,ratio},(t,n,b)=>{font(ctx,n,b,this.opt.styleConfig?.labels.font??this.layout.styleConfig?.labels.font);return ctx.measureText(t).width;});
       if(s.grid){
         ctx.lineWidth=1;ctx.strokeStyle=s.T.grid;ctx.setLineDash([]);
         for(const major of [false,true]){
@@ -654,8 +656,8 @@ export class DiagramView {
         }
         ctx.globalAlpha=1;
       }
-      ctx.lineCap='round';ctx.lineJoin='round';
-      const layers=Array.from({length:6},()=>new Map());
+      ctx.lineCap=s.design?.routes.cap??'round';ctx.lineJoin=s.design?.routes.join??'round';
+      const layers=Array.from({length:8},()=>new Map());
       const stage=(ln,casing)=>{
         const color=casing?s.T.paper:ln.color,width=ln.width+(casing?s.separator:0);
         const layer=layers[ln.top*2+Number(!casing)],key=color+'|'+width+'|'+ln.alpha+'|'+ln.estimate+'|'+ln.bend;
@@ -681,10 +683,10 @@ export class DiagramView {
       const stationColor=this.opt.dark?'#edf2f7':'#192128';
       for(const bar of s.bars){
         trace(ctx,bar.points,true,true,9);
-        ctx.strokeStyle=s.T.paper;ctx.lineWidth=bar.kind==='nearby'?8:10;ctx.stroke();
-        ctx.strokeStyle=stationColor;ctx.lineWidth=bar.kind==='nearby'?5:7;ctx.stroke();
+        ctx.strokeStyle=s.T.paper;ctx.lineWidth=bar.kind==='served-lanes'?3.8:bar.kind==='nearby'?8:10;ctx.stroke();
+        ctx.strokeStyle=stationColor;ctx.lineWidth=bar.kind==='served-lanes'?1.65:bar.kind==='nearby'?5:7;ctx.stroke();
       }
-      for(const {p:source,radius,stroke,alpha,selected,hub,arrow,visual,tick,axis,symbolDuplicate} of s.stops){
+      for(const {p:source,radius,stroke,alpha,selected,hub,arrow,visual,tick,axis,symbolDuplicate,fill,outline} of s.stops){
         if(symbolDuplicate||visual?.duplicate&&!selected)continue;
         const p=visual?.p??source;
         ctx.globalAlpha=alpha;
@@ -700,13 +702,13 @@ export class DiagramView {
         }
         if(arrow){trace(ctx,boardingTriangle(p,arrow,radius),false);ctx.closePath();}
         else{ctx.beginPath();ctx.arc(...p,radius,0,Math.PI*2);}
-        ctx.fillStyle=s.T.paper;ctx.fill();ctx.strokeStyle=selected?'#db533b':stroke;ctx.lineWidth=hub||selected?1.7:1.25;ctx.stroke();
+        ctx.fillStyle=fill??s.T.paper;ctx.fill();ctx.strokeStyle=selected?'#db533b':stroke;ctx.lineWidth=outline??(hub||selected?1.7:1.25);ctx.stroke();
       }
       ctx.globalAlpha=1;ctx.textBaseline='middle';
       for(const symbol of s.stations)drawStationSymbol(ctx,symbol);
       for(const l of s.texts)if(l.leader){trace(ctx,l.leader,false);ctx.strokeStyle=s.T.outline;ctx.lineWidth=.65;ctx.stroke();}
       for(const l of s.texts){
-        font(ctx,l.font,l.bold);ctx.strokeStyle=s.T.paper;ctx.lineWidth=s.locality?2.5:3.8;
+        font(ctx,l.font,l.bold,s.design?.labels.font);ctx.strokeStyle=s.T.paper;ctx.lineWidth=s.design?.labels.halo??(s.locality?2.5:3.8);
         ctx.fillStyle=s.locality||l.bold?s.T.ink:s.T.muted;
         for(const [i,row] of (l.rows??[l.text]).entries()){
           const y=l.y+i*(l.font+1);ctx.strokeText(row,l.x,y);ctx.fillText(row,l.x,y);
@@ -714,7 +716,7 @@ export class DiagramView {
       }
       for(const label of s.badges){
         ctx.save();ctx.translate(label.x,label.y);ctx.rotate(label.r);
-        font(ctx,label.size,true);
+        font(ctx,label.size,true,s.design?.labels.font);
         for(const t of label.tags){
           ctx.strokeStyle=s.T.paper;ctx.lineWidth=3.3;ctx.strokeText(t.text,t.from,0);
           ctx.fillStyle=t.color;ctx.fillText(t.text,t.from,0);
@@ -796,9 +798,9 @@ export class DiagramView {
     if(!this.layout||!this.cam)return '';
     const w=this.width||1200,h=this.height||880,pad=86,ctx=this.ctx;
     const camera={...this.cam,ratio:this.base?this.cam.k/this.base.k:1};
-    const scene=inkScene(this.layout,{...this.opt,dark:false},w,h,camera,(t,n,b)=>{font(ctx,n,b);return ctx.measureText(t).width;});
+    const scene=inkScene(this.layout,{...this.opt,dark:false},w,h,camera,(t,n,b)=>{font(ctx,n,b,this.opt.styleConfig?.labels.font??this.layout.styleConfig?.labels.font);return ctx.measureText(t).width;});
     const {T,lines,joins,stops,bars,stations,texts,badges,arrows}=scene;
-    const layers=[[],[],[]],ink=[[],[],[]];
+    const layers=[[],[],[],[]],ink=[[],[],[],[]];
     for(const l of [...lines,...joins]){
       const d=pathD(l.points,l.bend!==0,l.bend),dash=l.estimate?' stroke-dasharray="4 4"':'',opacity=' opacity="'+l.alpha+'"';
       if(l.casing!==false)layers[l.top].push('<path d="'+d+'" stroke="'+T.paper+'" stroke-width="'+(l.width+scene.separator)+'"'+dash+opacity+'/>');
@@ -809,7 +811,7 @@ export class DiagramView {
     const fontLicense=fonts?'<metadata>'+ent(fonts.license)+'</metadata>':'';
     const paths=layers.map((l,i)=>l.join('')+ink[i].join('')).join('');
     const arrowheads=arrows.map(a=>'<path d="'+pathD(a.points,false)+'Z" fill="'+T.paper+'" stroke="'+a.color+'" stroke-width="1.2" stroke-linejoin="round"/>').join('');
-    const stationBars=bars.map(b=>'<path data-station="'+ent(b.caption)+'" d="'+pathD(b.points,true,9)+'" fill="none" stroke="#192128" stroke-linecap="round" stroke-width="'+(b.kind==='nearby'?5:7)+'"/>').join('');
+    const stationBars=bars.map(b=>'<path data-station="'+ent(b.caption)+'" d="'+pathD(b.points,true,9)+'" fill="none" stroke="#192128" stroke-linecap="round" stroke-width="'+(b.kind==='served-lanes'?1.65:b.kind==='nearby'?5:7)+'"/>').join('');
     const dots=stops.map(s=>{
       if(s.symbolDuplicate)return '';
       const p=s.visual?.p??s.p,arrow=s.arrow&&!s.visual;
@@ -821,16 +823,16 @@ export class DiagramView {
         return '<path d="'+path+'" stroke="'+T.paper+'" stroke-width="4.2"/><path data-stop="'+id+'"'+route+' d="'+path+'" stroke="'+s.stroke+
           '" stroke-width="2.15" opacity="'+s.alpha+'"><title>'+ent(displayStopName(s.node.name))+'</title></path>';
       }
-      return geometry+' data-stop="'+id+'"'+route+' fill="'+(s.visual?.role==='opposite'?'#192128':T.paper)+'" stroke="'+
-        (s.visual?s.visual.role==='bar'?'#192128':T.paper:s.stroke)+'" stroke-width="'+(s.hub?1.7:1.25)+'" opacity="'+
+      return geometry+' data-stop="'+id+'"'+route+' fill="'+(s.visual?.role==='opposite'?'#192128':s.fill??T.paper)+'" stroke="'+
+        (s.visual?s.visual.role==='bar'?'#192128':T.paper:s.stroke)+'" stroke-width="'+(s.outline??(s.hub?1.7:1.25))+'" opacity="'+
         (s.visual?.duplicate?0:s.alpha)+'"><title>'+ent(displayStopName(s.caption||s.node.name))+'</title></'+(arrow?'path':'circle')+'>';
     }).join('');
     const captions=texts.map(l=>(l.leader?'<path d="'+pathD(l.leader,false)+'" fill="none" stroke="'+T.outline+'" stroke-width=".65"/>':'')+
-      (l.rows??[l.text]).map((row,i)=>'<text x="'+l.x.toFixed(2)+'" y="'+(l.y+i*(l.font+1)).toFixed(2)+'" fill="'+T.ink+'" font-size="'+l.font+'" font-weight="'+(l.bold?700:400)+'" stroke="'+T.paper+'" stroke-width="2.5" paint-order="stroke">'+ent(row)+'</text>').join('')).join('');
+      (l.rows??[l.text]).map((row,i)=>'<text x="'+l.x.toFixed(2)+'" y="'+(l.y+i*(l.font+1)).toFixed(2)+'" fill="'+T.ink+'" font-size="'+l.font+'" font-weight="'+(l.bold?700:400)+'" stroke="'+T.paper+'" stroke-width="'+(scene.design?.labels.halo??2.5)+'" paint-order="stroke">'+ent(row)+'</text>').join('')).join('');
     const tags=badges.map(label=>'<g transform="translate('+label.x.toFixed(2)+' '+label.y.toFixed(2)+') rotate('+(label.r*180/Math.PI).toFixed(1)+')" font-size="'+label.size+'" font-weight="700">'+
       label.tags.map(t=>'<text data-route="'+ent(t.id)+'" x="'+t.from.toFixed(2)+'" y="0" fill="'+t.color+'" stroke="'+T.paper+'" stroke-width="3.3" paint-order="stroke">'+ent(t.text)+'</text>').join('')+'</g>').join('');
     const grid=scene.grid?'<g fill="none" stroke="'+T.grid+'">'+scene.grid.vertical.map(([x,m])=>'<path d="M'+x.toFixed(2)+' 0V'+h+'" opacity="'+(m?.91:.54)+'"/>').join('')+
       scene.grid.horizontal.map(([y,m])=>'<path d="M0 '+y.toFixed(2)+'H'+w+'" opacity="'+(m?.91:.54)+'"/>').join('')+'</g>':'';
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+(h+pad)+'" viewBox="0 0 '+w+' '+(h+pad)+'"><title>'+ent(name)+' · Arteri schematic</title><desc>Transit diagram generated from GTFS. Schematically grouped stops are not necessarily transfers.</desc>'+fontLicense+'<rect width="100%" height="100%" fill="'+T.paper+'"/><defs>'+fontRules+'<clipPath id="view"><rect width="'+w+'" height="'+h+'"/></clipPath></defs><g font-family="PT Sans, Arial, sans-serif" dominant-baseline="central"><text x="24" y="30" fill="'+T.ink+'" font-size="24" font-weight="700">'+ent(name)+'</text><text x="24" y="58" fill="'+T.muted+'" font-size="14">Arteri · '+(scene.mode==='compact'?'Compact':'Detailed')+' schematic · Not to scale</text><g transform="translate(0,'+pad+')" clip-path="url(#view)">'+grid+'<g fill="none" stroke-linecap="round" stroke-linejoin="round">'+paths+'</g>'+arrowheads+stationBars+dots+stations.map(symbol=>stationSymbolSvg(symbol,ent)).join('')+captions+tags+'</g></g></svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+(h+pad)+'" viewBox="0 0 '+w+' '+(h+pad)+'"><title>'+ent(name)+' · Arteri schematic</title><desc>Transit diagram generated from GTFS. Schematically grouped stops are not necessarily transfers.</desc>'+fontLicense+'<rect width="100%" height="100%" fill="'+T.paper+'"/><defs>'+fontRules+'<clipPath id="view"><rect width="'+w+'" height="'+h+'"/></clipPath></defs><g font-family="'+ent(scene.design?.labels.font??'PT Sans')+', Arial, sans-serif" dominant-baseline="central"><text x="24" y="30" fill="'+T.ink+'" font-size="24" font-weight="700">'+ent(name)+'</text><text x="24" y="58" fill="'+T.muted+'" font-size="14">Arteri · '+(scene.mode==='compact'?'Compact':'Detailed')+' schematic · Not to scale</text><g transform="translate(0,'+pad+')" clip-path="url(#view)">'+grid+'<g fill="none" stroke-linecap="'+(scene.design?.routes.cap??'round')+'" stroke-linejoin="'+(scene.design?.routes.join??'round')+'">'+paths+'</g>'+arrowheads+stationBars+dots+stations.map(symbol=>stationSymbolSvg(symbol,ent)).join('')+captions+tags+'</g></g></svg>';
   }
 }

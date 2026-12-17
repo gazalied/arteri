@@ -14,7 +14,7 @@ export function routeColor(color,dark){
   a=a.map(n=>Math.round(f>=0?n+(255-n)*f:n*(1+f)));
   return '#'+a.map(n=>n.toString(16).padStart(2,'0')).join('');
 }
-function* csv(text){
+export function* csv(text){
   let row=[],value='',quoted=false;
   for(let i=text.charCodeAt(0)===0xfeff?1:0;i<text.length;i++){
     const c=text[i];

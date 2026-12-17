@@ -1,6 +1,6 @@
+import {defaultDesign,designColor} from '../cartography/design-style.mjs';
 import {servicesAtStops,stationServices} from '../transit/station-services.mjs';
 import {drawStationSymbol,stationSymbol,stationSymbolHit} from '../cartography/station-symbols.mjs';
-import {routeColor} from '../transit/feed.mjs';
 import {metersPerPixel,mercatorCamera,onScreen} from './viewport.mjs';
 import {contextInk,contextOpacity} from './diagram.mjs';
 import {resolveStations} from '../transit/station-geometry.mjs';
@@ -8,7 +8,7 @@ import {displayStopName} from '../app/display-names.mjs';
 const STYLES=['https://tiles.openfreemap.org/styles/positron','https://tiles.openfreemap.org/styles/dark'];
 const fc=features=>({type:'FeatureCollection',features});
 const f=(type,coordinates,properties)=>({type:'Feature',geometry:{type,coordinates},properties});
-const background=dark=>({version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':dark?'#171d28':'#edf1f7'}}]});
+const background=(dark,style)=>({version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':dark?(style?.background.night??'#171d28'):(style?.background.color??'#edf1f7')}}]});
 const inList=(key,ids)=>['in',['get',key],['literal',ids]];
 const and=(a,b)=>a&&b?['all',a,b]:a??b;
 const patternFilter=o=>o?.stopScope?['any',inList('key',o.stopScope.shapeKeys),inList('pattern',o.stopScope.patternKeys)]:
@@ -51,6 +51,9 @@ export class GeographicView {
   async useBasemap(){
     const id=++this.revision,dark=this.dark;
     try{
+      if(this.opt?.styleConfig?.background.context===false){
+        this.map.setStyle(background(dark,this.opt.styleConfig),{diff:false});this.events.basemap?.(null);return;
+      }
       const response=await fetch(STYLES[Number(dark)],{signal:AbortSignal.timeout(6500)});
       if(!response.ok)throw Error('Basemap unavailable');
       const style=await response.json();
@@ -59,22 +62,49 @@ export class GeographicView {
       this.events.basemap?.(true);
     }catch(_){
       if(this.revision!==id)return;
-      this.map.setStyle(background(dark),{diff:false});this.events.basemap?.(false);
+      this.map.setStyle(background(dark,this.opt?.styleConfig),{diff:false});this.events.basemap?.(false);
     }
   }
   setFeed(feed,opt,fit=true){
-    if(feed!==this.feed){this.feed=feed;this.needsFit=true;this.features();}
+    if(feed!==this.feed){this.feed=feed;this.needsFit=true;this.features(opt.styleConfig);}
     this.options(opt);
     if(fit&&this.needsFit)this.fit();
   }
-  features(){
+  geographicPaths(design){
+    const feed=this.feed,limit=design?.geographic.displacement??0;
+    const previous=this.geographicJob;
+    if(previous?.feed===feed&&previous.limit===limit)return previous.shapes;
+    previous?.worker?.terminate();
+    const job=this.geographicJob={feed,limit,shapes:feed.geometry};
+    if(!limit)return job.shapes;
+    try{
+      const worker=job.worker=new Worker(new URL('../workers/geographic-worker.mjs',import.meta.url),{type:'module'});
+      const finish=()=>{worker.terminate();job.worker=null;};
+      worker.onmessage=({data})=>{
+        finish();
+        if(this.geographicJob!==job)return;
+        const offsets=new Map(data);
+        job.shapes=feed.geometry.map((shape,index)=>offsets.has(index)?
+          {...shape,coords:offsets.get(index),displaced:true}:shape);
+        this.features(this.opt?.styleConfig??design);
+      };
+      worker.onerror=finish;
+      worker.postMessage({feed:{geometry:feed.geometry,routes:feed.routes.map(({id,type})=>({id,type}))},limit});
+    }catch(_){job.worker?.terminate();job.worker=null;}
+    return job.shapes;
+  }
+  features(design=this.opt?.styleConfig){
     if(!this.feed)return;
-    const colors=new Map(this.feed.routes.map(x=>[x.id,x.diagramColor]));
-    this.shapes=fc(this.feed.geometry.map(g=>f('LineString',g.coords,{rid:g.route,key:g.key||'',pattern:g.pattern||'',source:g.source,color:routeColor(colors.get(g.route),false),night:routeColor(colors.get(g.route),true)})));
+    this.style=design??defaultDesign;
+    const routes=new Map(this.feed.routes.map(r=>[r.id,r]));
+    const shapes=this.geographicPaths(design);
+    this.shapes=fc(shapes.map(g=>f('LineString',g.coords,{rid:g.route,key:g.key||'',pattern:g.pattern||'',source:g.source,
+      displaced:!!g.displaced,color:designColor(this.style,routes.get(g.route),g.route,false),night:designColor(this.style,routes.get(g.route),g.route,true)})));
     const {stations,byStop}=resolveStations(this.feed);
     this.points=fc(this.feed.stops.map(s=>f('Point',s.xy,{sid:s.id,name:displayStopName(s.name),station:byStop.get(s.id)?.id??''})));
-    const index=servicesAtStops(this.feed),stops=new Map(this.feed.stops.map(s=>[s.id,s]));
-    this.routes=new Map(this.feed.routes.map(route=>[route.id,route]));
+    const index=this.access=servicesAtStops(this.feed),stops=new Map(this.feed.stops.map(s=>[s.id,s]));
+    this.routes=routes;
+    this.patternByKey=new Map(this.feed.patterns.map(p=>[p.key,p]));
     this.stations=new Map([...stations.values()].filter(station=>station.stopIds.length>1).map(station=>{
       const extent=station.groupExtent??station.extents[0],positions=station.stopIds.map(id=>stops.get(id).xy);
       return [station.id,{...station,extent,positions,services:stationServices(index,station.stopIds)}];
@@ -103,7 +133,11 @@ export class GeographicView {
     }catch(_){/* A pending style.load will apply the sources. */}
   }
   options(opt){
-    const change=this.dark!==opt.dark;this.opt=opt;this.dark=opt.dark;
+    const previous=this.opt?.styleConfig;
+    const change=this.dark!==opt.dark||previous?.background.context!==opt.styleConfig?.background.context||
+      previous?.background.color!==opt.styleConfig?.background.color||previous?.background.night!==opt.styleConfig?.background.night;
+    this.opt=opt;this.dark=opt.dark;
+    if(this.feed&&this.style!==(opt.styleConfig??defaultDesign))this.features(opt.styleConfig);
     if(this.map&&change)this.useBasemap();
     this.apply();
   }
@@ -119,7 +153,12 @@ export class GeographicView {
     m.setPaintProperty('arteri-focus','line-color',color);
     m.setPaintProperty('arteri-casing','line-color',o.dark?'#16202d':'#f9faff');
     m.setPaintProperty('arteri-routes','line-opacity',attention?contextOpacity.line:.88);
-    m.setPaintProperty('arteri-routes','line-width',attention?2:routeWidth);
+    const style=o.styleConfig;
+    m.setPaintProperty('arteri-routes','line-width',attention?2:style?routeWidth.map((v,i)=>[4,6,8].includes(i)?v*style.routes.width/.114:v):routeWidth);
+    for(const id of ['arteri-routes','arteri-focus','arteri-casing'])if(style){
+      m.setLayoutProperty(id,'line-cap',style.routes.cap);
+      m.setLayoutProperty(id,'line-join',style.routes.join);
+    }
     m.setPaintProperty('arteri-casing','line-opacity',.86);
     const visibleStops=o.hidden.size?this.feed.stops.filter(s=>s.routes.some(r=>!o.hidden.has(r))).map(s=>s.id):null;
     m.setFilter('arteri-stops',visibleStops?inList('sid',visibleStops):null);
@@ -145,7 +184,9 @@ export class GeographicView {
       canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);
     }
     const ctx=canvas.getContext('2d');if(!ctx)return;
-    ctx.setTransform(k,0,0,k,0,0);ctx.clearRect(0,0,w,h);ctx.font='600 12px "PT Sans", sans-serif';
+    const design=this.opt.styleConfig;
+    ctx.setTransform(k,0,0,k,0,0);ctx.clearRect(0,0,w,h);
+    ctx.font=design?'600 '+design.labels.size+'px "'+design.labels.font+'", sans-serif':'600 12px "PT Sans", sans-serif';
     ctx.textBaseline='middle';ctx.lineWidth=3;ctx.lineJoin='round';
     ctx.strokeStyle=this.dark?'#171d28':'#fff';ctx.fillStyle=this.dark?'#f5f8ff':'#162237';
     const scoped=this.opt.attention?new Set(this.opt.attention.stops):null;
@@ -169,12 +210,20 @@ export class GeographicView {
         if(!isSelected&&(spread>64||!axis&&spread>33||zoom<16.3&&station.services.length<2))continue;
         const symbol=stationSymbol(station,station.services,this.routes,{at:center,axis,
           minWidth:axis?Math.min(86,Math.hypot(axis[0][0]-axis[1][0],axis[0][1]-axis[1][1])+5):0,
-          maxDots:w<600?5:7,hidden:this.opt.hidden,dark:this.dark,selected:isSelected,focus:this.opt.focus,pattern:this.opt.pattern});
+          maxDots:w<600?5:7,design,hidden:this.opt.hidden,dark:this.dark,selected:isSelected,focus:this.opt.focus,pattern:this.opt.pattern});
         if(!symbol||!onScreen(center,w,h)||intersects(symbol.box))continue;
         this.symbols.push(symbol);boxes.push(symbol.box);seen.add(station.id);
         symbolLabels.push({name:symbol.name,x:center[0],y:symbol.box[1]-8,center:true});
       }
       for(const symbol of this.symbols)drawStationSymbol(ctx,symbol);
+    }
+    if(design&&symbols){
+      const linked=new Set();
+      for(const feature of features){
+        const id=feature.properties.sid;
+        if(linked.has(id)||linked.size>=24||scoped&&!scoped.has(id))continue;
+        linked.add(id);this.drawBoardingAssociation(ctx,feature);
+      }
     }
     if(!show)return;
     const putLabel=({name,x,y,center=false})=>{
@@ -194,6 +243,39 @@ export class GeographicView {
       putLabel({name,x,y});
       if(boxes.length>=100)break;
     }
+  }
+  drawBoardingAssociation(ctx,feature){
+    const map=this.map,id=feature.properties.sid,served=this.access.get(id);
+    if(!served?.size)return;
+    const {x,y}=map.project(feature.geometry.coordinates);
+    const matches=map.queryRenderedFeatures([[x-26,y-26],[x+26,y+26]],{layers:['arteri-routes','arteri-focus']});
+    let near=null,best=26;
+    for(const match of matches){
+      const {rid,key,pattern}=match.properties;
+      if(!served.get(rid)?.calls.some(call=>{
+        const p=this.patternByKey.get(call.pattern);
+        return p?.key===pattern||p?.shapeKeys?.includes(key);
+      }))continue;
+      const lines=match.geometry.type==='LineString'?[match.geometry.coordinates]:match.geometry.coordinates;
+      for(const line of lines){
+        let a=null;
+        for(const xy of line){
+          const b=map.project(xy);
+          if(a){
+            const dx=b.x-a.x,dy=b.y-a.y;
+            const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+            const q=[a.x+t*dx,a.y+t*dy],d=Math.hypot(q[0]-x,q[1]-y);
+            if(d<best){best=d;near=q;}
+          }
+          a=b;
+        }
+      }
+    }
+    if(!near||best<6)return;
+    // A short leader identifies the serving ink and leaves the actual GTFS
+    // boarding point anchored to its supplied geographic coordinate.
+    ctx.save();ctx.strokeStyle=this.dark?'#c7d1e1':'#45576d';ctx.lineWidth=1;ctx.setLineDash([2,2]);
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(...near);ctx.stroke();ctx.restore();
   }
   stationHit(point,fine){
     for(const symbol of this.symbols??[]){

@@ -1,3 +1,4 @@
+import {defaultDesign,designs,designKey,normalizeDesign} from '../cartography/design-style.mjs';
 import {accessLabel,passengerAccess,servicesAtStops,stationServices} from '../transit/station-services.mjs';
 import {resolveStations} from '../transit/station-geometry.mjs';
 import {displayStopName} from './display-names.mjs';
@@ -14,7 +15,7 @@ import {nearbyStopIndex} from '../transit/nearby.mjs';
 const $=id=>document.getElementById(id), number=n=>Number(n).toLocaleString('en-GB');
 const duration=ms=>ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(1)+' s';
 const fmt='arteri-map', LEGACY=['arteri-0.1.0','arteri-0.0.2','arteri-0.0.3','arteri-0.0.4','arteri-0.0.5','arteri-0.0.6','arteri-0.0.7','arteri-0.0.8','arteri-0.0.9','arteri-0.0.10','arteri-0.0.11','arteri-0.0.12','arteri-0.0.13','arteri-0.0.14'], SVG='http://www.w3.org/2000/svg';
-const state={id:0,busy:false,list:'routes',mode:'diagram',laneMode:'detailed',grid:false,labels:true,hidden:new Set(),routes:new Map(),stops:new Map(),patterns:new Map(),nodeForStop:new Map(),focus:null,selection:null,layout:null,full:null,feed:null,basemap:null,fallback:false};
+const state={id:0,busy:false,list:'routes',mode:'diagram',laneMode:'detailed',grid:false,labels:true,hidden:new Set(),routes:new Map(),stops:new Map(),patterns:new Map(),nodeForStop:new Map(),focus:null,selection:null,layout:null,full:null,feed:null,basemap:null,fallback:false,styleConfig:defaultDesign};
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
 function icon(id){const s=document.createElementNS(SVG,'svg'),u=document.createElementNS(SVG,'use');u.setAttribute('href','#i-'+id);s.setAttribute('aria-hidden','true');s.append(u);return s;}
 function button(text,fn,cls='text-btn'){const b=node('button',cls,text);b.type='button';b.onclick=fn;return b;}
@@ -39,7 +40,9 @@ function mapFocus(){
 function diagramOptions(useFallback=false){
   const index=useFallback?state.fallbackIndex:state.nodeForStop,focus=mapFocus();
   const key=state.routePattern?.key;
-  return {routes:state.routes,hidden:state.hidden,focus:state.focus,
+  const compiled=state.layout?.styleConfig;
+  const styleConfig=useFallback?null:compiled&&designKey(compiled)!==designKey(state.styleConfig)?compiled:state.styleConfig;
+  return {routes:state.routes,hidden:state.hidden,focus:state.focus,styleConfig,
     pattern:useFallback?null:state.routePattern?.stops.map(id=>state.nodeForStop.get(id)).filter(id=>id!=null),
     patternSegments:useFallback?null:patternSegments(state.layout?.patternPaths?.[key]),
     journeys:useFallback?null:(focus?.patterns??(key?[state.routePattern]:[])).map(p=>
@@ -55,7 +58,7 @@ function diagramOptions(useFallback=false){
 }
 function geoOptions(){
   const selection=mapFocus();
-  return {hidden:state.hidden,attention:selection&&{routes:selection.routes,stops:selection.stops},
+  return {hidden:state.hidden,styleConfig:state.styleConfig,attention:selection&&{routes:selection.routes,stops:selection.stops},
     shapeKeys:state.routePattern?.shapeKeys,pattern:state.routePattern?.key,
     focus:state.focus,station:state.selection?.station??null,stopScope:selection?.patterns?{shapeKeys:selection.shapeKeys,patternKeys:selection.patternKeys}:null,
     geoStop:state.geoStop,dark:state.dark,labels:state.labels};
@@ -258,7 +261,7 @@ function applyLayers(){
   if(!feed)throw Error('Keep at least one layer enabled.');
   const id=start('relayout');
   loadFeed(feed,layers.length===1&&layers[0].demo);
-  workerForJob().postMessage({type:'model',id,model:state.feed});
+  workerForJob().postMessage({type:'model',id,model:state.feed,design:state.styleConfig});
   state.workerHasFeed=true;
 }
 async function updateLayers(next,persist=true){
@@ -292,7 +295,8 @@ async function loadFile(file,base=false,isDemo=false){
       const other=layers.filter(l=>l.id!=='base');
       const layer={id:'base',label:saved.feed.name,feed:saved.feed,enabled:true};
       if(other.length){await updateLayers([layer,...other]);return;}
-      const recompile=LEGACY.includes(saved.engine)||saved.layout.engine!=='movement-layout';
+      const recompile=LEGACY.includes(saved.engine)||saved.layout.engine!=='movement-layout'||!saved.layout.styleConfig;
+      if(saved.layout.styleConfig)selectDesign(normalizeDesign(saved.layout.styleConfig),false);
       layers=[layer];start('restore');loadFeed(saved.feed,false);state.workerHasFeed=false;state.hidden=new Set(saved.hidden||[]);
       if(['compact','detailed'].includes(saved.display?.mode))state.laneMode=saved.display.mode;
       if(typeof saved.display?.grid==='boolean')state.grid=saved.display.grid;
@@ -387,7 +391,7 @@ function buildSchematic(kind,routes){
   if(!state.feed)return;
   const id=start(kind,false,routes);
   workerForJob().postMessage({type:state.workerHasFeed?'compile':'model',id,
-    model:state.workerHasFeed?undefined:state.feed,routes});
+    model:state.workerHasFeed?undefined:state.feed,routes,design:state.styleConfig});
   state.workerHasFeed=true;
 }
 function restoreIfSubset(){if(state.layoutRoutes&&state.full)setLayout(state.full,null);}
@@ -700,7 +704,7 @@ $('saveSvg').onclick=async()=>{
 };
 $('saveMap').onclick=()=>{
   if(!state.layout)return;
-  save(JSON.stringify({format:fmt,version:1,engine:ENGINE,feed:state.feed,layout:state.layout,layoutRoutes:state.layoutRoutes,hidden:[...state.hidden],display:{mode:state.laneMode,grid:state.grid}}),'application/json','.arteri.json');
+  save(JSON.stringify({format:fmt,version:1,engine:ENGINE,feed:state.feed,layout:{...state.layout,styleConfig:diagramOptions().styleConfig},layoutRoutes:state.layoutRoutes,hidden:[...state.hidden],display:{mode:state.laneMode,grid:state.grid}}),'application/json','.arteri.json');
 };
 $('openFiles').onclick=()=>$('fileInput').click();$('useDemo').onclick=()=>demo().catch(e=>failed(e.message));
 for(const [id,base] of [['fileInput',false],['baseInput',true]])$(id).onchange=e=>{
@@ -736,6 +740,34 @@ $('about').addEventListener('click',e=>{if(e.target===$('about'))$('about').clos
 for(const view of document.querySelectorAll('.maplayer'))for(const event of ['pointerdown','wheel','keydown'])view.addEventListener(event,clearFlash,{passive:true});
 $('northUp').onclick=()=>geo?.map?.easeTo({bearing:0,pitch:0,duration:220});
 $('settingsToggle').onclick=()=>field?.toggleSettings();
+const styleMenu=$('mapStyle');
+for(const [key,design] of Object.entries(designs))styleMenu.add(new Option(design.name,key));
+function selectDesign(design,repaint=true){
+  const rebuild=designKey(state.styleConfig)!==designKey(design);
+  state.styleConfig=design;
+  const key=Object.keys(designs).find(key=>JSON.stringify(designs[key])===JSON.stringify(design));
+  const custom=styleMenu.querySelector('option[value="custom"]');
+  if(custom)custom.remove();
+  if(!key)styleMenu.add(new Option(design.name,'custom'));
+  styleMenu.value=key??'custom';
+  if(!repaint)return;
+  mapOptions();
+  if(rebuild&&state.feed){
+    state.full=null;
+    buildSchematic('relayout',state.layoutRoutes);
+  }
+}
+styleMenu.onchange=()=>{if(designs[styleMenu.value])selectDesign(designs[styleMenu.value]);};
+$('importStyle').onclick=()=>$('styleInput').click();
+$('styleInput').onchange=async event=>{
+  try{
+    const file=event.target.files[0];if(!file)return;
+    if(file.size>65536)throw Error('Choose a map style JSON file under 64 KiB.');
+    selectDesign(normalizeDesign(JSON.parse(await file.text())));
+  }catch(e){phase(e.message,'error');}
+  finally{event.target.value='';}
+};
+
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('about').open)return;if(state.selection)pick(null);field?.close();togglePanel(false);$('exportMenu').open=false;});
 if(document.fonts)Promise.allSettled([400,700].map(weight=>document.fonts.load(weight+' 16px "PT Sans"')))
   .then(()=>{diagram.draw();drawFallback.draw();});

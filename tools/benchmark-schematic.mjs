@@ -1,3 +1,4 @@
+import {designs} from '../src/cartography/design-style.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -27,6 +28,8 @@ const routeIds=feed.routes.map(r=>r.id);
 assert.ok(routeIds.length);
 const options={routes:new Map(feed.routes.map(r=>[r.id,r])),hidden:new Set(),labels:true,grid:false,stop:null,focus:null,laneMode:'detailed'};
 const reform=process.env.ARTERI_REFORM;
+const comparison=process.env.ARTERI_REFORM_IV;
+const style=designs[process.env.ARTERI_STYLE]??designs.locality;
 const experiment=process.env.ARTERI_ENVELOPES==='1';
 const w=1200,h=840,serviceIndex=servicesAtStops(feed),stationModel=resolveStations(feed);
 const locations=key==='transjakarta'?[
@@ -39,6 +42,14 @@ const locations=key==='transjakarta'?[
   ['senen',[106.8443,-6.1748],2.55],
   ['bundaran-senayan',[106.80094,-6.227869],1.28],
   ['pengendapan-kahfi-ii',[106.80754,-6.35948],1.65],
+  ['andara-margasatwa',[106.80356,-6.313577],2.9],
+  ['ragunan-jagakarsa',[106.817,-6.314],4.4],
+  ['kota-bambu-kemanggisan',[106.7969,-6.1888],2.7],
+  ['slipi-petamburan',[106.799804,-6.20118],1.5],
+  ['d41-sawangan',null,null,['D41']],
+  ['d11-depok-cibubur',null,null,['D11']],
+  ['d31-d32-cinere',null,null,['D31','D32']],
+
 ]:[['portland-central',[-70.255,43.658],5.3]];
 const fit=scene=>Math.min((w-95)/(scene.bounds[2]-scene.bounds[0]),(h-95)/(scene.bounds[3]-scene.bounds[1]));
 const counts=new Set(routeIds);
@@ -100,7 +111,16 @@ function metrics(scene,view,ink){
       previous=angle;
     }
   }
-  return {visibleServices:new Set(ink.lines.flatMap(l=>l.routes)).size,lines:ink.lines.length,
+  const turnDegrees=ink.lines.reduce((sum,line)=>{
+    const p=line.points;let turn=0;
+    for(let i=2;i<p.length;i++){
+      const a=Math.atan2(p[i-1][1]-p[i-2][1],p[i-1][0]-p[i-2][0]);
+      const b=Math.atan2(p[i][1]-p[i-1][1],p[i][0]-p[i-1][0]);
+      turn+=Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a)));
+    }
+    return sum+turn*180/Math.PI;
+  },0);
+  return {turnDegrees:Math.round(turnDegrees),visibleServices:new Set(ink.lines.flatMap(l=>l.routes)).size,lines:ink.lines.length,
     stops:new Set(ink.stops.map(n=>n.node?.id).filter(x=>x!=null)).size,labels:ink.texts.length,
     segmentsUnder6px:short,bends:meaningfulBends,lengthPx:Math.round(roadLength),
     preferredAnglePercent:legs?Math.round(100*octilinear/legs):null, parallelConflict:parallelConflict(ink.lines),
@@ -168,7 +188,7 @@ async function evaluate(target,{compileAtlas,DiagramView,inkScene},engine){
     if(stage==='reserves')stages.reserves=data;
     if(stage==='cartographic')stages.cartographic=data.corridors.map(({a,b,points,routes,estimate},id)=>({id,a,b,points,routes,estimate}));
   }:null;
-  const layout=await compileAtlas(feed,routeIds,undefined,undefined,null,{engine,profile,audit,reform:target==='candidate'&&reform});
+  const layout=await compileAtlas(feed,routeIds,undefined,undefined,null,{engine,profile,audit,design:style,reform:target==='reform-iv'?'channels':target==='candidate'&&reform});
   const compileMs=Math.round(performance.now()-begin);
   const maxRssMiB=Math.round(process.resourceUsage().maxRSS/1024);
   const semanticResult=semantic(layout);
@@ -181,11 +201,20 @@ async function evaluate(target,{compileAtlas,DiagramView,inkScene},engine){
   assert.equal(semanticResult.discontinuousPatterns,0);
   assert.equal(semanticResult.missingPlatforms,0);
   const [left,top,right,bottom]=layout.bounds,base=fit(layout);
-  const views=[['full-network',null,null],...locations].map(([label,center,span])=>{
+  const views=[['full-network',null,null],...locations].map(([label,center,span,codes])=>{
+    if(codes){
+      const ids=new Set(feed.routes.filter(r=>codes.includes(r.code)).map(r=>r.id));
+      if(!layout.movementScene||!ids.size)return null;
+      const boxes=layout.movementScene.lanes.filter(p=>ids.has(p.route)).map(p=>p.box);
+      if(!boxes.length)return null;
+      const bounds=[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))];
+      const k=fit({bounds});
+      return [label,null,{k,x:w/2-(bounds[0]+bounds[2])*k/2,y:h/2-(bounds[1]+bounds[3])*k/2,ratio:k/base},ids];
+    }
     const pos=center?localityAnchor(layout,center):[(left+right)/2,(top+bottom)/2];
     const k=span?w/(span*10):base;
     return [label,center,{x:w/2-pos[0]*k,y:h/2-pos[1]*k,k,ratio:k/base}];
-  });
+  }).filter(Boolean);
   const traceIds=['1-R07','6M-R07','8D-R05','P11-R09','JAK.102-R04'];
   const selectedPattern=trip=>{
     const p=feed.patterns.find(p=>p.tripIds.includes(trip));
@@ -200,9 +229,10 @@ async function evaluate(target,{compileAtlas,DiagramView,inkScene},engine){
     traceIds:key==='transjakarta'?traceIds:[],selectedPattern,metrics
   }):null;
   if(exp)stats.envelopes=exp.summary;
-  for(const [label,center,cam] of views){
+  for(const [label,center,cam,foreground] of views){
     const opt={...options,laneMode:label==='full-network'?'compact':'detailed'};
-    if(target==='candidate')Object.assign(opt,{serviceIndex,stationModel,junctionAudit:'coordinated'});
+    if(target==='candidate'||target==='reform-iv')Object.assign(opt,{serviceIndex,stationModel,junctionAudit:'coordinated'});
+    if(foreground)opt.hidden=new Set(routeIds.filter(r=>!foreground.has(r)));
     const then=performance.now();
     const ink=inkScene(layout,opt,w,h,cam,t=>t.length*6.3);
     const frameMs=Math.round((performance.now()-then)*10)/10;
@@ -292,7 +322,7 @@ async function evaluate(target,{compileAtlas,DiagramView,inkScene},engine){
         const selection=selectedPattern(trip),p=feed.patterns.find(p=>p.tripIds.includes(trip));
         const selected={...opt,...selection};
         const rendered=inkScene(layout,selected,W,H,expanded.cam,t=>t.length*6.3);
-        const bright=[...rendered.lines,...rendered.joins].filter(l=>l.alpha===1);
+        const bright=[...rendered.lines,...rendered.joins].filter(l=>l.routes.includes(p.route)&&l.top>=2);
         assert.ok(bright.length,trip);
         for(const line of bright)assert.deepEqual(line.points,byStroke.get(line.id),trip+' kept geometry');
         stats.traces.push({trip,route:p.route,calls:p.stops.map((id,i)=>[id,p.access[i]]),localStrokes:bright.length});
@@ -320,7 +350,13 @@ if(process.env.ARTERI_PRE_TARGET){
   const [atlas,diagram]=await Promise.all([from('cartography/atlas'),from('maps/diagram')]);
   preTarget=await evaluate('pre-target',{...atlas,...diagram});
 }
+let reformIV=null;
+if(comparison){
+  const from=name=>import(pathToFileURL(resolve(comparison,'src',name+'.mjs')));
+  const [atlas,diagram]=await Promise.all([from('cartography/atlas'),from('maps/diagram')]);
+  reformIV=await evaluate('reform-iv',{...atlas,...diagram});
+}
 const candidate=await evaluate('candidate',candidateApi);
-const summary={file,key,hash,allCounts,selectedRoutes:routeIds.length,imports,node:process.version,baseline,alphaBundle,preTarget,candidate};
+const summary={file,key,hash,allCounts,selectedRoutes:routeIds.length,imports,node:process.version,baseline,alphaBundle,preTarget,reformIV,candidate};
 await writeFile(join(out,key+'-comparison.json'),JSON.stringify(summary,null,2));
 console.log('ARTERI_COMPARISON '+JSON.stringify(summary));

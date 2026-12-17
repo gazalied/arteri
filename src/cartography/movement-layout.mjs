@@ -1,3 +1,4 @@
+import {optimizeSchematic} from './schematic-search.mjs';
 // World distances are in the atlas's 100 m units before schematic deformation.
 // Geometry is resolved once. Screen drawing and selection use the same paths.
 const EPSILON=1e-7, TAU=2*Math.PI;
@@ -370,6 +371,36 @@ function orderJunctionPorts(runs,regions,transitions,style){
     const pair=[a,b];
     for(const arm of [a.from,a.to])if(arm===b.from||arm===b.to)costs[arm.run.id].add(pair);
   }
+  const evaluateOrder=(run,order)=>{const rank=ranks[run.id];order.forEach((r,i)=>rank.set(r,i));return loss(costs[run.id]);};
+  if(style.design)for(let sweep=0;sweep<3;sweep++)for(const run of (sweep%2?runs.slice().reverse():runs)){
+    const base=run.order;
+    if(base.length<2||!costs[run.id].size)continue;
+    let best=base,score=evaluateOrder(run,base);
+    if(score===0)continue;
+    const attempt=order=>{
+      const value=evaluateOrder(run,order);
+      if(value<score){score=value;best=order.slice();}
+    };
+    if(base.length<=5){
+      const permute=(prefix,rest)=>{
+        if(!score)return;
+        if(!rest.length){attempt(prefix);return;}
+        for(const [i,r] of rest.entries())permute([...prefix,r],rest.filter((_,j)=>j!==i));
+      };
+      permute([],base);
+    }else{
+      // Insert across a contiguous bank, allowing changes an adjacent
+      // improving move cannot reach. Both end junctions enter the objective.
+      for(let i=0;i<base.length&&score;i++)for(const shift of [-4,-2,2,4]){
+        const j=i+shift;
+        if(j<0||j>=base.length)continue;
+        const order=base.slice(),[route]=order.splice(i,1);
+        order.splice(j,0,route);attempt(order);
+      }
+    }
+    run.order=best;
+    evaluateOrder(run,best);
+  }
   for(let sweep=0;sweep<8;sweep++)for(const run of (sweep%2?runs.slice().reverse():runs)){
     const cases=costs[run.id];
     if(!cases.size)continue;
@@ -404,7 +435,7 @@ function fillet(points,half,style){
     if(Math.abs(turn)<.015){push(b,v);continue;}
     const clearance=Math.min(length(a,b),length(b,c))*.49;
     const factor=Math.tan(Math.abs(turn)/2);
-    const radius=Math.min(half+style.pitch*2,clearance/factor);
+    const radius=Math.min(half+(style.cornerRadius??style.pitch*2),clearance/factor);
     if(radius<half+style.pitch*.10)return {frames:null,corner:i};
     const trim=radius*factor,sign=Math.sign(turn),start=add(b,u,-trim),center=add(start,normal(u),sign*radius);
     const count=Math.ceil(Math.abs(turn)/(.25));
@@ -427,7 +458,7 @@ function cubic(a,u,b,v,h1,h2){
   });
 }
 
-function runSpine(run,ports,a,b,style,project){
+function runSpine(run,ports,a,b,style,project,spacing){
   const values=measure(run.points),total=values.at(-1),startShift=sub(a.position,a.anchor),endShift=sub(b.position,b.anchor);
   const center=project?run.points.map(project):run.points.map((p,i)=>add(add(p,startShift,1-values[i]/total),endShift,values[i]/total));
   const origin=ports[0].point,dest=ports[1].point,span=length(origin,dest);
@@ -435,9 +466,22 @@ function runSpine(run,ports,a,b,style,project){
   const required=Math.max(style.pitch*.55,Math.min(guide,span*.22));
   const inner=simplify(center,Math.max(.22,run.half*.72)).slice(1,-1).filter(p=>
     length(p,a.position)>a.radius+required&&length(p,b.position)>b.radius+required);
-  const withLeads=consecutive([origin,add(origin,ports[0].axis,required),...inner,
-    add(dest,ports[1].axis,required),dest]);
-  let points=withLeads;
+  const startLead=a.radius||!style.design?add(origin,ports[0].axis,required):origin;
+  const endLead=b.radius||!style.design?add(dest,ports[1].axis,required):dest;
+  let points=consecutive([origin,startLead,...inner,endLead,dest]);
+  if(style.design&&points.length>2){
+    const layout=style.design.layout;
+    const complexity=Math.max(a.arms.length,b.arms.length,run.routes.length);
+    const localBudget=(spacing||2.1)*(complexity<=2?1.17:complexity<=4?.62:.27);
+    // Long solitary runs can omit far more incidental road detail than
+    // short or congested approaches. Cap the deviation and keep both ports.
+    const openRun=run.routes.length===1&&complexity<=2&&span>16;
+    const budget=(openRun?Math.max(localBudget,Math.min(6.5,span*.10)):localBudget)*layout.density;
+    const course=optimizeSchematic(consecutive([startLead,...inner,endLead]),{
+      angularSystem:layout.angularSystem,bendPenalty:layout.bendPenalty,tolerance:budget
+    });
+    points=consecutive([origin,...course,dest]);
+  }
   for(let tries=0;tries<10&&points.length>2;tries++){
     const fitted=fillet(points,run.half,style);
     if(fitted.frames)return {...fitted,relaxed:false};
@@ -500,7 +544,7 @@ export function resolveMovementScene(layout,style=movementStyle,spacing=0){
       port.lanes=new Map();
       return port;
     });
-    const {frames,radii,relaxed:didRelax}=runSpine(run,ports,a,b,style,project);
+    const {frames,radii,relaxed:didRelax}=runSpine(run,ports,a,b,style,project,spacing);
     if(didRelax)relaxed.push(run.id);
     const points=frames.map(f=>f.p),distance=measure(points),total=distance.at(-1);
     const mapDistance=run.distances.map(d=>d/run.distances.at(-1)*total);
@@ -526,11 +570,12 @@ export function resolveMovementScene(layout,style=movementStyle,spacing=0){
   for(const pair of graph.transitions.values()){
     const a=armBySource.get(pair.a),b=armBySource.get(pair.b);
     if(!a||!b||a===b)continue;
+    const bankSpan=style.design?length(a.point,b.point):null;
     for(const [route,patterns] of pair.routes){
       const p=a.lanes.get(route),q=b.lanes.get(route);
       if(!p||!q||length(p,q)<EPSILON)continue;
       const va=[-a.axis[0],-a.axis[1]],vb=b.axis;
-      const radius=length(p,q)*.36;
+      const radius=(bankSpan??length(p,q))*.36;
       const points=cubic(p,va,q,vb,radius,radius);
       joins.push({id:pair.a+':'+pair.b+':'+route,route,points,box:pathBounds(points),patterns});
     }
