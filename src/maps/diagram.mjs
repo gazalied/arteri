@@ -84,7 +84,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
   const {routes,hidden,focus,stop,labels,dark}=opt,T=theme(dark);
   if(layout.movementScene){
     const scene=movementView(layout,opt,w,h,cam,measure,T);
-    if(opt.stationModel&&opt.serviceIndex&&!scene.overview){
+    if(opt.stationModel&&opt.serviceIndex&&!scene.overview&&(!layout.semanticLayout||scene.district||opt.station)){
       scene.stations=schematicStations(scene.stops,scene.lines,scene.joins,opt,w,h,scene.separator,scene.design);
     }
     if(opt.grid&&!opt.all)scene.grid=lattice(layout,cam,w,h);
@@ -715,6 +715,7 @@ export class DiagramView {
         }
       }
       for(const label of s.badges){
+        if(label.leader){ctx.beginPath();trace(ctx,label.leader,false);ctx.strokeStyle=s.T.outline;ctx.lineWidth=.7;ctx.stroke();}
         ctx.save();ctx.translate(label.x,label.y);ctx.rotate(label.r);
         font(ctx,label.size,true,s.design?.labels.font);
         for(const t of label.tags){
@@ -829,7 +830,7 @@ export class DiagramView {
     }).join('');
     const captions=texts.map(l=>(l.leader?'<path d="'+pathD(l.leader,false)+'" fill="none" stroke="'+T.outline+'" stroke-width=".65"/>':'')+
       (l.rows??[l.text]).map((row,i)=>'<text x="'+l.x.toFixed(2)+'" y="'+(l.y+i*(l.font+1)).toFixed(2)+'" fill="'+T.ink+'" font-size="'+l.font+'" font-weight="'+(l.bold?700:400)+'" stroke="'+T.paper+'" stroke-width="'+(scene.design?.labels.halo??2.5)+'" paint-order="stroke">'+ent(row)+'</text>').join('')).join('');
-    const tags=badges.map(label=>'<g transform="translate('+label.x.toFixed(2)+' '+label.y.toFixed(2)+') rotate('+(label.r*180/Math.PI).toFixed(1)+')" font-size="'+label.size+'" font-weight="700">'+
+    const tags=badges.map(label=>(label.leader?'<path d="'+pathD(label.leader,false)+'" fill="none" stroke="'+T.outline+'" stroke-width=".7"/>':'')+'<g transform="translate('+label.x.toFixed(2)+' '+label.y.toFixed(2)+') rotate('+(label.r*180/Math.PI).toFixed(1)+')" font-size="'+label.size+'" font-weight="700">'+
       label.tags.map(t=>'<text data-route="'+ent(t.id)+'" x="'+t.from.toFixed(2)+'" y="0" fill="'+t.color+'" stroke="'+T.paper+'" stroke-width="3.3" paint-order="stroke">'+ent(t.text)+'</text>').join('')+'</g>').join('');
     const grid=scene.grid?'<g fill="none" stroke="'+T.grid+'">'+scene.grid.vertical.map(([x,m])=>'<path d="M'+x.toFixed(2)+' 0V'+h+'" opacity="'+(m?.91:.54)+'"/>').join('')+
       scene.grid.horizontal.map(([y,m])=>'<path d="M0 '+y.toFixed(2)+'H'+w+'" opacity="'+(m?.91:.54)+'"/>').join('')+'</g>':'';
