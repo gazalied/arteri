@@ -295,7 +295,7 @@ async function loadFile(file,base=false,isDemo=false){
       const other=layers.filter(l=>l.id!=='base');
       const layer={id:'base',label:saved.feed.name,feed:saved.feed,enabled:true};
       if(other.length){await updateLayers([layer,...other]);return;}
-      const recompile=LEGACY.includes(saved.engine)||saved.layout.engine!=='movement-layout'||!saved.layout.styleConfig;
+      const recompile=LEGACY.includes(saved.engine)||saved.layout.engine!=='movement-layout'||!saved.layout.styleConfig||!saved.layout.semanticLayout;
       if(saved.layout.styleConfig)selectDesign(normalizeDesign(saved.layout.styleConfig),false);
       layers=[layer];start('restore');loadFeed(saved.feed,false);state.workerHasFeed=false;state.hidden=new Set(saved.hidden||[]);
       if(['compact','detailed'].includes(saved.display?.mode))state.laneMode=saved.display.mode;

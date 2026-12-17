@@ -1,4 +1,7 @@
 import {defaultDesign,movementDimensions,normalizeDesign} from './design-style.mjs';
+import {distinguishSharedColors} from './semantic-appearance.mjs';
+import {semanticEvidence} from './semantic-evidence.mjs';
+import {resolveSemanticScene} from './semantic-layout.mjs';
 import {movementChannels} from './movement-channels.mjs';
 import {resolveMovementScene} from './movement-layout.mjs';
 import {laneReserves,compileLaneSlots} from './lane-ink.mjs';
@@ -322,9 +325,10 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
   if(reform){
     report({name:'Resolve schematic corridors and movements',percent:86});
     await yielding();
-    const activeDesign=reform==='reform-v'?(design?normalizeDesign(design):defaultDesign):null;
-    const abstract=reform==='channels'||activeDesign?movementChannels(slotInput):null;
-    const scene=resolveMovementScene(abstract?.layout??slotInput,activeDesign?movementDimensions(activeDesign):undefined,abstract?.spacing);
+    const activeDesign=(reform==='reform-v'||reform==='reform-vi')?(design?normalizeDesign(design):defaultDesign):null;
+    const semantic=reform==='reform-vi';
+    const abstract=semantic?semanticEvidence(slotInput):(reform==='channels'||activeDesign)?movementChannels(slotInput):null;
+    const scene=semantic?resolveSemanticScene(abstract.layout,movementDimensions(activeDesign),stops.map(s=>({...s,stations:s.stations.map(a=>({...a,node:abstract.sourceNodes.get(a.node)}))}))):resolveMovementScene(abstract?.layout??slotInput,activeDesign?movementDimensions(activeDesign):undefined,abstract?.spacing);
     if(abstract){
       for(const lane of scene.lanes)lane.sourceEdges=[...abstract.sources[lane.segment].get(lane.route)];
       Object.assign(scene.diagnostics,abstract.diagnostics);
@@ -336,7 +340,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
         station.marks=station.routes.flatMap(route=>{
           const alternate=abstract?.terminalSources.get(route)?.get(station.node);
           const pos=marks?.get(route)??scene.nodeMarks.get(alternate)?.get(route);
-          return pos?[{route,pos}]:[];
+          return pos?[{route,pos,...(semantic?{center:marks?.areaCenters?.get(route)??pos,bank:marks?.banks?.get(route)??1}:null)}]:[];
         });
         if(station.marks.length)station.pos=station.marks[Math.floor(station.marks.length/2)].pos;
       }
@@ -345,8 +349,8 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
     }
     const ordinals=new Map(Object.keys(paths).map((key,i)=>[key,i]));
     const clip=n=>Math.round(n*10000)/10000;
-    const drawGeometry=({points,box})=>({points:points.map(p=>p.map(clip)),box:box.map(clip)});
-    const packed={version:1,lanes:scene.lanes.map(l=>({...l,...drawGeometry(l)})),joins:scene.joins.map(j=>({
+    const drawGeometry=({points,box,centerPoints})=>({points:points.map(p=>p.map(clip)),box:box.map(clip),...(centerPoints?{centerPoints:centerPoints.map(p=>p.map(clip))}:null)});
+    const packed={version:1,...(semantic?{displayColors:distinguishSharedColors(feed.routes,abstract.layout.corridors)}:null),lanes:scene.lanes.map(l=>({...l,...drawGeometry(l)})),joins:scene.joins.map(j=>({
       ...j,...drawGeometry(j),patterns:[...new Set(j.patterns.map(p=>ordinals.get(p.key)))]
     }))};
     packed.overview=scene.centers.flatMap((points,i)=>{
@@ -360,7 +364,7 @@ export async function compileAtlas(feed,selection,report=()=>{},yielding=async()
     measure('movementScene');
     return {style:'corridors',engine:'movement-layout',grid:{step:1},completeNetwork:true,stable:true,reference,
       bounds:scene.bounds,corridors,stops,stats,stationGroups:complexes,patternPaths:paths,patternRoutes,
-      movementScene:packed,styleConfig:activeDesign,design:{...scene.diagnostics,relaxed:scene.diagnostics.relaxed.length}};
+      movementScene:packed,semanticLayout:semantic,styleConfig:activeDesign,design:{...scene.diagnostics,relaxed:scene.diagnostics.relaxed.length}};
   }
 
   const reserves=laneReserves(slotInput);
