@@ -22,7 +22,7 @@ for route, sequence in [('A',['N','J','C','S']), ('B',['W','J','C','E']), ('C',[
             time=f'08:{i*5:02}:00'
             tables['stop_times'].append([sid,time,time,stop,i+1])
             tables['shapes'].append([sid,*coords[stop],i+1])
-dest = root/'dist'/'loom'/'sample-gtfs.zip'
+dest = root/'legacy'/'loom'/'sample-gtfs.zip'
 with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as archive:
     for table, rows in tables.items():
         f=io.StringIO(); csv.writer(f,lineterminator='\n').writerows(rows)

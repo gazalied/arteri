@@ -1,0 +1,447 @@
+{
+  "file": "portland.zip",
+  "key": "portland",
+  "hash": "2718d4ac361f1bd6dda60ee484eb959848e9f5f535ebba65df72632988238f3b",
+  "allCounts": {
+    "routes": 15,
+    "stops": 718,
+    "patterns": 105,
+    "trips": 2932
+  },
+  "selectedRoutes": 15,
+  "imports": 310,
+  "node": "v24.24.0",
+  "baseline": {
+    "compileMs": 1871,
+    "profile": {
+      "corridorMatch": 198.4,
+      "passengerGraph": 254.1,
+      "layout": 1290.2,
+      "sceneAndOrdering": 127.3
+    },
+    "maxRssMiB": 324,
+    "serializedBytes": 468572,
+    "semantics": {
+      "passengerStops": 718,
+      "unplaced": 0,
+      "attachedStops": 718,
+      "missingRoutes": 0,
+      "patterns": 105,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": null,
+    "locations": {
+      "full-network": {
+        "visibleServices": 15,
+        "lines": 750,
+        "stops": 62,
+        "labels": 31,
+        "segmentsUnder6px": 904,
+        "bends": 319,
+        "lengthPx": 4415,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 0,
+        "frameMs": 27,
+        "finalInk": {
+          "crossings": 23,
+          "connectorCrossings": 0,
+          "offsetCrossings": 23,
+          "crossingsByAngle": [
+            0,
+            0,
+            14,
+            9
+          ],
+          "envelopePairs": 311,
+          "shallowEnvelopePairs": 30,
+          "unrelatedStationContacts": 0
+        }
+      },
+      "portland-central": {
+        "visibleServices": 14,
+        "lines": 470,
+        "stops": 164,
+        "labels": 85,
+        "segmentsUnder6px": 40,
+        "bends": 101,
+        "lengthPx": 9104,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 6,
+          "pixels": 167
+        },
+        "transitions": 6,
+        "frameMs": 47.5,
+        "finalInk": {
+          "crossings": 364,
+          "connectorCrossings": 1,
+          "offsetCrossings": 363,
+          "crossingsByAngle": [
+            6,
+            20,
+            142,
+            196
+          ],
+          "envelopePairs": 914,
+          "shallowEnvelopePairs": 391,
+          "unrelatedStationContacts": 0
+        }
+      }
+    }
+  },
+  "alphaBundle": {
+    "compileMs": 494,
+    "profile": {
+      "corridorMatch": 88.7,
+      "passengerGraph": 214.7,
+      "patternGraph": 152.6,
+      "layout": 31.3,
+      "ordering": 5.1,
+      "scene": 2
+    },
+    "maxRssMiB": 340,
+    "serializedBytes": 552176,
+    "semantics": {
+      "passengerStops": 718,
+      "unplaced": 0,
+      "attachedStops": 718,
+      "missingRoutes": 0,
+      "patterns": 105,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": {
+      "pitch": 0.158,
+      "clearance": {
+        "pairs": 80,
+        "seeded": 0,
+        "throughBands": 175,
+        "before": 4.090883975968845,
+        "after": 2.0790203930820983,
+        "dampedControls": 0,
+        "damping": 1
+      },
+      "ordering": {
+        "preferences": 698,
+        "unsatisfied": 0,
+        "originalConflicts": 405
+      }
+    },
+    "locations": {
+      "full-network": {
+        "visibleServices": 15,
+        "lines": 766,
+        "stops": 64,
+        "labels": 31,
+        "segmentsUnder6px": 734,
+        "bends": 135,
+        "lengthPx": 4342,
+        "preferredAnglePercent": 58,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 0,
+        "frameMs": 25.3,
+        "finalInk": {
+          "crossings": 16,
+          "connectorCrossings": 0,
+          "offsetCrossings": 16,
+          "crossingsByAngle": [
+            0,
+            0,
+            3,
+            13
+          ],
+          "envelopePairs": 361,
+          "shallowEnvelopePairs": 43,
+          "unrelatedStationContacts": 0
+        }
+      },
+      "portland-central": {
+        "visibleServices": 14,
+        "lines": 468,
+        "stops": 162,
+        "labels": 76,
+        "segmentsUnder6px": 1,
+        "bends": 36,
+        "lengthPx": 8784,
+        "preferredAnglePercent": 60,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 12,
+        "frameMs": 26.2,
+        "finalInk": {
+          "crossings": 120,
+          "connectorCrossings": 0,
+          "offsetCrossings": 120,
+          "crossingsByAngle": [
+            10,
+            2,
+            39,
+            69
+          ],
+          "envelopePairs": 648,
+          "shallowEnvelopePairs": 333,
+          "unrelatedStationContacts": 0
+        }
+      }
+    }
+  },
+  "preTarget": {
+    "compileMs": 716,
+    "profile": {
+      "corridorMatch": 187.6,
+      "passengerGraph": 231,
+      "patternGraph": 199,
+      "layout": 47.6,
+      "ordering": 5.7,
+      "scene": 44.6
+    },
+    "maxRssMiB": 340,
+    "serializedBytes": 625511,
+    "semantics": {
+      "passengerStops": 718,
+      "unplaced": 0,
+      "attachedStops": 718,
+      "missingRoutes": 0,
+      "patterns": 105,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": {
+      "pitch": 0.195,
+      "clearance": {
+        "pairs": 96,
+        "seeded": 0,
+        "throughBands": 176,
+        "expandedJunctions": 1,
+        "before": 8.199154186782346,
+        "after": 3.349868550503736,
+        "dampedControls": 4,
+        "damping": 1
+      },
+      "ordering": {
+        "preferences": 714,
+        "unsatisfied": 0,
+        "originalConflicts": 419
+      },
+      "junctions": {
+        "before": 223,
+        "after": 191
+      }
+    },
+    "locations": {
+      "full-network": {
+        "visibleServices": 15,
+        "lines": 766,
+        "stops": 60,
+        "labels": 31,
+        "segmentsUnder6px": 740,
+        "bends": 136,
+        "lengthPx": 4429,
+        "preferredAnglePercent": 57,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 0,
+        "frameMs": 11.6,
+        "finalInk": {
+          "crossings": 23,
+          "connectorCrossings": 0,
+          "offsetCrossings": 23,
+          "crossingsByAngle": [
+            1,
+            0,
+            3,
+            19
+          ],
+          "envelopePairs": 280,
+          "shallowEnvelopePairs": 51,
+          "unrelatedStationContacts": 0
+        }
+      },
+      "portland-central": {
+        "visibleServices": 14,
+        "lines": 474,
+        "stops": 164,
+        "labels": 80,
+        "segmentsUnder6px": 4,
+        "bends": 37,
+        "lengthPx": 9279,
+        "preferredAnglePercent": 58,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 163,
+        "frameMs": 36.8,
+        "finalInk": {
+          "crossings": 275,
+          "connectorCrossings": 186,
+          "offsetCrossings": 89,
+          "crossingsByAngle": [
+            82,
+            25,
+            62,
+            106
+          ],
+          "envelopePairs": 553,
+          "shallowEnvelopePairs": 112,
+          "unrelatedStationContacts": 0
+        }
+      }
+    }
+  },
+  "candidate": {
+    "compileMs": 754,
+    "profile": {
+      "corridorMatch": 226.1,
+      "passengerGraph": 240.4,
+      "patternGraph": 173.4,
+      "layout": 61.4,
+      "ordering": 5.5,
+      "scene": 46.5
+    },
+    "maxRssMiB": 340,
+    "serializedBytes": 625511,
+    "semantics": {
+      "passengerStops": 718,
+      "unplaced": 0,
+      "attachedStops": 718,
+      "missingRoutes": 0,
+      "patterns": 105,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": {
+      "pitch": 0.195,
+      "clearance": {
+        "pairs": 96,
+        "seeded": 0,
+        "throughBands": 176,
+        "expandedJunctions": 1,
+        "before": 8.199154186782346,
+        "after": 3.349868550503736,
+        "dampedControls": 4,
+        "damping": 1
+      },
+      "ordering": {
+        "preferences": 714,
+        "unsatisfied": 0,
+        "originalConflicts": 419
+      },
+      "junctions": {
+        "before": 223,
+        "after": 191
+      }
+    },
+    "locations": {
+      "full-network": {
+        "visibleServices": 15,
+        "lines": 766,
+        "stops": 60,
+        "labels": 31,
+        "segmentsUnder6px": 740,
+        "bends": 136,
+        "lengthPx": 4429,
+        "preferredAnglePercent": 57,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 0,
+        "frameMs": 11.1,
+        "finalInk": {
+          "crossings": 23,
+          "connectorCrossings": 0,
+          "offsetCrossings": 23,
+          "crossingsByAngle": [
+            1,
+            0,
+            3,
+            19
+          ],
+          "envelopePairs": 280,
+          "shallowEnvelopePairs": 51,
+          "unrelatedStationContacts": 0
+        }
+      },
+      "portland-central": {
+        "visibleServices": 14,
+        "lines": 474,
+        "stops": 164,
+        "labels": 80,
+        "segmentsUnder6px": 4,
+        "bends": 37,
+        "lengthPx": 9279,
+        "preferredAnglePercent": 58,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 163,
+        "frameMs": 61,
+        "finalInk": {
+          "crossings": 220,
+          "connectorCrossings": 131,
+          "offsetCrossings": 89,
+          "crossingsByAngle": [
+            36,
+            16,
+            58,
+            110
+          ],
+          "envelopePairs": 552,
+          "shallowEnvelopePairs": 110,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 52,
+          "independent": {
+            "crossings": 275,
+            "connectorCrossings": 186,
+            "offsetCrossings": 89,
+            "crossingsByAngle": [
+              82,
+              25,
+              62,
+              106
+            ],
+            "envelopePairs": 553,
+            "shallowEnvelopePairs": 112,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 43.3,
+          "pan": 23.3
+        }
+      }
+    }
+  }
+}

@@ -3,16 +3,16 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {createRequire} from 'node:module';
-import {unzipTables,makeNetwork} from '../dist/feed.mjs';
-import {compileAtlas} from '../dist/atlas.mjs';
-import {DiagramView} from '../dist/diagram.mjs';
+import {unzipTables,makeNetwork} from '../src/transit/feed.mjs';
+import {compileAtlas} from '../src/cartography/atlas.mjs';
+import {DiagramView} from '../src/maps/diagram.mjs';
 
 const [file,output]=process.argv.slice(2);
 if(!file||!output)throw Error('Usage: node tools/render-audit.mjs input.zip output-directory');
 const out=resolve(output);
 const deployRoot=resolve(new URL('../dist',import.meta.url).pathname);
 if(out===deployRoot||out.startsWith(deployRoot+'/'))throw Error('Keep review renders outside dist.');
-const unzip=createRequire(import.meta.url)('../dist/loom/vendor/fflate.js');
+const unzip=createRequire(import.meta.url)('../src/vendor/fflate.js');
 const feed=makeNetwork(unzipTables(await readFile(file),unzip),file);
 const layout=await compileAtlas(feed,feed.routes.map(r=>r.id));
 await mkdir(out,{recursive:true});

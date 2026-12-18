@@ -54,7 +54,7 @@ for rid,name,color,seq in routes:
             if i+1<len(street):
                 nx,ny,_=stops[street[i+1]]
                 tables['shapes'].append([tid,*ll((x+nx)/2+.12,(y+ny)/2-.10),shape]);shape+=1
-p=Path(__file__).resolve().parents[1]/'dist'/'demo.zip'
+p=Path(__file__).resolve().parents[1]/'src'/'assets'/'demo.zip'
 with zipfile.ZipFile(p,'w',zipfile.ZIP_DEFLATED) as z:
     for name,rows in tables.items():
         buf=io.StringIO();csv.writer(buf,lineterminator='\n').writerows(rows)

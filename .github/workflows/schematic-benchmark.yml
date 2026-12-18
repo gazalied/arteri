@@ -1,7 +1,7 @@
 name: Schematic benchmark
 on:
   push:
-    branches: [urban-dev/schematic-v2]
+    branches: [urban-dev/pre-beta-1]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -25,12 +26,14 @@ jobs:
           node tests/local-style.mjs
           node tests/viewport.mjs
           node tests/field.mjs
+          node tests/stations.mjs
+          node tests/junction-stations.mjs
       - name: Bundle layout fixtures
         run: node tests/bundle-layout.mjs
       - name: Exercise the bundled LOOM WebAssembly pipeline
         run: |
           mkdir -p tests/tmp/feed
-          unzip -q dist/loom/sample-gtfs.zip -d tests/tmp/feed
+          unzip -q legacy/loom/sample-gtfs.zip -d tests/tmp/feed
           timeout 120 node tests/engine.cjs
       - name: Fetch pinned public benchmark inputs
         run: |
@@ -43,8 +46,16 @@ jobs:
           fetch_zip https://files.mobilitydatabase.org/mdb-2642/mdb-2642-202611250003/mdb-2642-202611250003.zip review/input/portland.zip ||
             fetch_zip https://gtfs.gptd.cadavl.com/GPTD/GTFS/GTFS_GPTD.zip review/input/portland.zip
           sha256sum review/input/*.zip
+          sha256sum -c <<'HASHES'
+          6f0c4f9161f3e930efe72d0cefc205dcbcb5fd74d9b8f013a3343d23131fc297  review/input/transjakarta.zip
+          2718d4ac361f1bd6dda60ee484eb959848e9f5f535ebba65df72632988238f3b  review/input/portland.zip
+          HASHES
       - name: Compare real networks
         run: |
+          export ARTERI_AUDIT_COMMIT="$GITHUB_SHA"
+          export ARTERI_ENVELOPES=1
+          node tools/csw-provenance.mjs review/input/transjakarta.zip review/output/l13e-provenance.json
+          node tests/envelope-refinement.mjs
           status=0
           node --expose-gc tools/benchmark-schematic.mjs review/input/transjakarta.zip review/output transjakarta || status=1
           node --expose-gc tools/benchmark-schematic.mjs review/input/portland.zip review/output portland || status=1
@@ -60,7 +71,6 @@ jobs:
           echo "LOOM full-network exit: $result (124 means the fixed comparison budget expired)"
       - name: Confirm production URL
         run: |
-          if curl -fsSL --connect-timeout 9 --max-time 20 https://arteri.gazali-ed.chatgpt.site/ -o review/production.html; then grep -o '<title>[^<]*' review/production.html || true; fi
           curl -sSL --connect-timeout 9 --max-time 20 -o /dev/null -w 'GitHub Pages HTTP %{http_code}\n' https://gazalied.github.io/arteri/
       - name: Install Chromium for visual and interaction checks
         run: |
@@ -80,10 +90,13 @@ jobs:
         run: node tools/render-comparison.cjs review/output
       - name: Open the application on desktop and touch viewports
         run: |
-          python -m http.server 8133 --bind 127.0.0.1 --directory dist &
+          node tools/build.mjs
+          mkdir -p "$RUNNER_TEMP/arteri-site"
+          ln -s "$PWD/dist" "$RUNNER_TEMP/arteri-site/arteri"
+          python -m http.server 8133 --bind 127.0.0.1 --directory "$RUNNER_TEMP/arteri-site" &
           server=$!
           trap 'kill "$server"' EXIT
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8133/ -o /dev/null
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8133/arteri/ -o /dev/null
           node tests/browser-schematic.cjs review/output review/input/transjakarta.zip
       - name: Archive render evidence
         if: always()

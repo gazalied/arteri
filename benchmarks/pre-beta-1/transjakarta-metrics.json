@@ -1,0 +1,616 @@
+{
+  "file": "../arteri-pages-qa/transjakarta.zip",
+  "key": "transjakarta",
+  "hash": "6f0c4f9161f3e930efe72d0cefc205dcbcb5fd74d9b8f013a3343d23131fc297",
+  "allCounts": {
+    "routes": 241,
+    "stops": 7875,
+    "patterns": 691,
+    "trips": 694
+  },
+  "selectedRoutes": 241,
+  "imports": 791,
+  "node": "v24.24.0",
+  "baseline": {
+    "compileMs": 9805,
+    "profile": {
+      "corridorMatch": 1487.7,
+      "passengerGraph": 2132.7,
+      "layout": 5203.4,
+      "sceneAndOrdering": 980.1
+    },
+    "maxRssMiB": 837,
+    "serializedBytes": 5690294,
+    "semantics": {
+      "passengerStops": 7875,
+      "unplaced": 0,
+      "attachedStops": 7875,
+      "missingRoutes": 0,
+      "patterns": 691,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": null,
+    "locations": {
+      "full-network": {
+        "visibleServices": 241,
+        "lines": 20712,
+        "stops": 143,
+        "labels": 31,
+        "segmentsUnder6px": 10854,
+        "bends": 2933,
+        "lengthPx": 21904,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 1,
+          "pixels": 26
+        },
+        "transitions": 0,
+        "sceneMs": 870.6
+      },
+      "menteng-gondangdia": {
+        "visibleServices": 27,
+        "lines": 455,
+        "stops": 105,
+        "labels": 81,
+        "segmentsUnder6px": 0,
+        "bends": 47,
+        "lengthPx": 10565,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 3,
+          "pixels": 400
+        },
+        "transitions": 36,
+        "sceneMs": 734.5
+      },
+      "bundaran-hi-tosari": {
+        "visibleServices": 28,
+        "lines": 303,
+        "stops": 56,
+        "labels": 38,
+        "segmentsUnder6px": 0,
+        "bends": 18,
+        "lengthPx": 6660,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 32,
+        "sceneMs": 100.8
+      },
+      "sudirman-thamrin-monas": {
+        "visibleServices": 50,
+        "lines": 1433,
+        "stops": 259,
+        "labels": 146,
+        "segmentsUnder6px": 40,
+        "bends": 132,
+        "lengthPx": 17214,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 47,
+          "pixels": 1940
+        },
+        "transitions": 227,
+        "sceneMs": 152.1
+      },
+      "casablanca-karet": {
+        "visibleServices": 38,
+        "lines": 638,
+        "stops": 155,
+        "labels": 83,
+        "segmentsUnder6px": 0,
+        "bends": 38,
+        "lengthPx": 7910,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 5,
+          "pixels": 98
+        },
+        "transitions": 79,
+        "sceneMs": 60.2
+      },
+      "csw-asean-blok-m": {
+        "visibleServices": 35,
+        "lines": 525,
+        "stops": 77,
+        "labels": 56,
+        "segmentsUnder6px": 0,
+        "bends": 67,
+        "lengthPx": 11419,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 60,
+          "pixels": 2907
+        },
+        "transitions": 40,
+        "sceneMs": 41
+      },
+      "simpang-kuningan-mampang": {
+        "visibleServices": 30,
+        "lines": 458,
+        "stops": 47,
+        "labels": 35,
+        "segmentsUnder6px": 0,
+        "bends": 18,
+        "lengthPx": 4816,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 21,
+          "pixels": 1308
+        },
+        "transitions": 72,
+        "sceneMs": 34.5
+      },
+      "senen": {
+        "visibleServices": 28,
+        "lines": 646,
+        "stops": 87,
+        "labels": 67,
+        "segmentsUnder6px": 0,
+        "bends": 82,
+        "lengthPx": 12293,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 48,
+          "pixels": 2323
+        },
+        "transitions": 165,
+        "sceneMs": 47.4
+      },
+      "bundaran-senayan": {
+        "visibleServices": 20,
+        "lines": 100,
+        "stops": 20,
+        "labels": 12,
+        "segmentsUnder6px": 0,
+        "bends": 1,
+        "lengthPx": 2797,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 10,
+        "sceneMs": 24.5
+      },
+      "pengendapan-kahfi-ii": {
+        "visibleServices": 3,
+        "lines": 25,
+        "stops": 20,
+        "labels": 15,
+        "segmentsUnder6px": 0,
+        "bends": 7,
+        "lengthPx": 3642,
+        "preferredAnglePercent": 100,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 0,
+        "sceneMs": 21.9
+      }
+    }
+  },
+  "alphaBundle": {
+    "compileMs": 4218,
+    "profile": {
+      "corridorMatch": 847.2,
+      "passengerGraph": 1821.6,
+      "patternGraph": 1212.4,
+      "layout": 260.6,
+      "ordering": 59.2,
+      "scene": 16.9
+    },
+    "maxRssMiB": 837,
+    "serializedBytes": 6774169,
+    "semantics": {
+      "passengerStops": 7875,
+      "unplaced": 0,
+      "attachedStops": 7875,
+      "missingRoutes": 0,
+      "patterns": 691,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": {
+      "pitch": 0.158,
+      "clearance": {
+        "pairs": 2887,
+        "seeded": 1,
+        "throughBands": 1912,
+        "before": 767.1266834492194,
+        "after": 294.0824738656237,
+        "dampedControls": 12,
+        "damping": 1
+      },
+      "ordering": {
+        "preferences": 27363,
+        "unsatisfied": 125,
+        "originalConflicts": 14371
+      }
+    },
+    "locations": {
+      "full-network": {
+        "visibleServices": 241,
+        "lines": 22152,
+        "stops": 135,
+        "labels": 31,
+        "segmentsUnder6px": 10274,
+        "bends": 1503,
+        "lengthPx": 22739,
+        "preferredAnglePercent": 53,
+        "parallelConflict": {
+          "pairs": 2,
+          "pixels": 20
+        },
+        "transitions": 0,
+        "sceneMs": 972
+      },
+      "menteng-gondangdia": {
+        "visibleServices": 27,
+        "lines": 510,
+        "stops": 108,
+        "labels": 84,
+        "segmentsUnder6px": 0,
+        "bends": 13,
+        "lengthPx": 10782,
+        "preferredAnglePercent": 53,
+        "parallelConflict": {
+          "pairs": 2,
+          "pixels": 35
+        },
+        "transitions": 4,
+        "sceneMs": 172.7
+      },
+      "bundaran-hi-tosari": {
+        "visibleServices": 28,
+        "lines": 369,
+        "stops": 62,
+        "labels": 44,
+        "segmentsUnder6px": 0,
+        "bends": 19,
+        "lengthPx": 8158,
+        "preferredAnglePercent": 49,
+        "parallelConflict": {
+          "pairs": 2,
+          "pixels": 160
+        },
+        "transitions": 1,
+        "sceneMs": 43.2
+      },
+      "sudirman-thamrin-monas": {
+        "visibleServices": 51,
+        "lines": 1647,
+        "stops": 255,
+        "labels": 114,
+        "segmentsUnder6px": 2,
+        "bends": 65,
+        "lengthPx": 19283,
+        "preferredAnglePercent": 46,
+        "parallelConflict": {
+          "pairs": 19,
+          "pixels": 373
+        },
+        "transitions": 15,
+        "sceneMs": 111.1
+      },
+      "casablanca-karet": {
+        "visibleServices": 38,
+        "lines": 722,
+        "stops": 158,
+        "labels": 104,
+        "segmentsUnder6px": 0,
+        "bends": 18,
+        "lengthPx": 8383,
+        "preferredAnglePercent": 53,
+        "parallelConflict": {
+          "pairs": 4,
+          "pixels": 110
+        },
+        "transitions": 0,
+        "sceneMs": 55.6
+      },
+      "csw-asean-blok-m": {
+        "visibleServices": 36,
+        "lines": 603,
+        "stops": 87,
+        "labels": 54,
+        "segmentsUnder6px": 0,
+        "bends": 33,
+        "lengthPx": 17720,
+        "preferredAnglePercent": 41,
+        "parallelConflict": {
+          "pairs": 49,
+          "pixels": 1894
+        },
+        "transitions": 3,
+        "sceneMs": 54.9
+      },
+      "simpang-kuningan-mampang": {
+        "visibleServices": 30,
+        "lines": 497,
+        "stops": 44,
+        "labels": 28,
+        "segmentsUnder6px": 0,
+        "bends": 5,
+        "lengthPx": 6498,
+        "preferredAnglePercent": 45,
+        "parallelConflict": {
+          "pairs": 13,
+          "pixels": 639
+        },
+        "transitions": 0,
+        "sceneMs": 37.2
+      },
+      "senen": {
+        "visibleServices": 29,
+        "lines": 713,
+        "stops": 85,
+        "labels": 67,
+        "segmentsUnder6px": 1,
+        "bends": 20,
+        "lengthPx": 12045,
+        "preferredAnglePercent": 42,
+        "parallelConflict": {
+          "pairs": 13,
+          "pixels": 274
+        },
+        "transitions": 7,
+        "sceneMs": 44.7
+      },
+      "bundaran-senayan": {
+        "visibleServices": 20,
+        "lines": 162,
+        "stops": 21,
+        "labels": 10,
+        "segmentsUnder6px": 0,
+        "bends": 0,
+        "lengthPx": 3219,
+        "preferredAnglePercent": 50,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 0,
+        "sceneMs": 30.7
+      },
+      "pengendapan-kahfi-ii": {
+        "visibleServices": 4,
+        "lines": 27,
+        "stops": 20,
+        "labels": 20,
+        "segmentsUnder6px": 0,
+        "bends": 3,
+        "lengthPx": 3740,
+        "preferredAnglePercent": 59,
+        "parallelConflict": {
+          "pairs": 2,
+          "pixels": 240
+        },
+        "transitions": 0,
+        "sceneMs": 14.3
+      }
+    }
+  },
+  "candidate": {
+    "compileMs": 4980,
+    "profile": {
+      "corridorMatch": 1089.4,
+      "passengerGraph": 1583,
+      "patternGraph": 933.5,
+      "layout": 518.2,
+      "ordering": 75.6,
+      "scene": 779.3
+    },
+    "maxRssMiB": 842,
+    "serializedBytes": 7505822,
+    "semantics": {
+      "passengerStops": 7875,
+      "unplaced": 0,
+      "attachedStops": 7875,
+      "missingRoutes": 0,
+      "patterns": 691,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": {
+      "pitch": 0.195,
+      "clearance": {
+        "pairs": 3186,
+        "seeded": 1,
+        "throughBands": 1925,
+        "expandedJunctions": 22,
+        "before": 1538.0996509409345,
+        "after": 562.1343914414437,
+        "dampedControls": 158,
+        "damping": 1
+      },
+      "ordering": {
+        "preferences": 27665,
+        "unsatisfied": 146,
+        "originalConflicts": 14134
+      },
+      "junctions": {
+        "before": 9360,
+        "after": 6479
+      }
+    },
+    "locations": {
+      "full-network": {
+        "visibleServices": 241,
+        "lines": 9037,
+        "stops": 122,
+        "labels": 31,
+        "segmentsUnder6px": 10227,
+        "bends": 1488,
+        "lengthPx": 24982,
+        "preferredAnglePercent": 54,
+        "parallelConflict": {
+          "pairs": 2,
+          "pixels": 34
+        },
+        "transitions": 0,
+        "sceneMs": 237.5
+      },
+      "menteng-gondangdia": {
+        "visibleServices": 37,
+        "lines": 888,
+        "stops": 111,
+        "labels": 79,
+        "segmentsUnder6px": 0,
+        "bends": 18,
+        "lengthPx": 12786,
+        "preferredAnglePercent": 46,
+        "parallelConflict": {
+          "pairs": 8,
+          "pixels": 255
+        },
+        "transitions": 320,
+        "sceneMs": 234.9
+      },
+      "bundaran-hi-tosari": {
+        "visibleServices": 43,
+        "lines": 539,
+        "stops": 64,
+        "labels": 41,
+        "segmentsUnder6px": 2,
+        "bends": 19,
+        "lengthPx": 9742,
+        "preferredAnglePercent": 40,
+        "parallelConflict": {
+          "pairs": 2,
+          "pixels": 25
+        },
+        "transitions": 150,
+        "sceneMs": 61.7
+      },
+      "sudirman-thamrin-monas": {
+        "visibleServices": 58,
+        "lines": 1835,
+        "stops": 256,
+        "labels": 105,
+        "segmentsUnder6px": 9,
+        "bends": 63,
+        "lengthPx": 22892,
+        "preferredAnglePercent": 40,
+        "parallelConflict": {
+          "pairs": 21,
+          "pixels": 664
+        },
+        "transitions": 670,
+        "sceneMs": 110.3
+      },
+      "casablanca-karet": {
+        "visibleServices": 40,
+        "lines": 970,
+        "stops": 166,
+        "labels": 109,
+        "segmentsUnder6px": 1,
+        "bends": 19,
+        "lengthPx": 9221,
+        "preferredAnglePercent": 55,
+        "parallelConflict": {
+          "pairs": 1,
+          "pixels": 17
+        },
+        "transitions": 172,
+        "sceneMs": 52.9
+      },
+      "csw-asean-blok-m": {
+        "visibleServices": 36,
+        "lines": 686,
+        "stops": 79,
+        "labels": 44,
+        "segmentsUnder6px": 1,
+        "bends": 33,
+        "lengthPx": 24239,
+        "preferredAnglePercent": 46,
+        "parallelConflict": {
+          "pairs": 46,
+          "pixels": 2144
+        },
+        "transitions": 259,
+        "sceneMs": 44.3
+      },
+      "simpang-kuningan-mampang": {
+        "visibleServices": 31,
+        "lines": 616,
+        "stops": 34,
+        "labels": 21,
+        "segmentsUnder6px": 1,
+        "bends": 3,
+        "lengthPx": 7814,
+        "preferredAnglePercent": 23,
+        "parallelConflict": {
+          "pairs": 5,
+          "pixels": 148
+        },
+        "transitions": 143,
+        "sceneMs": 28
+      },
+      "senen": {
+        "visibleServices": 34,
+        "lines": 852,
+        "stops": 87,
+        "labels": 65,
+        "segmentsUnder6px": 0,
+        "bends": 18,
+        "lengthPx": 13876,
+        "preferredAnglePercent": 42,
+        "parallelConflict": {
+          "pairs": 8,
+          "pixels": 419
+        },
+        "transitions": 336,
+        "sceneMs": 41.7
+      },
+      "bundaran-senayan": {
+        "visibleServices": 23,
+        "lines": 185,
+        "stops": 21,
+        "labels": 10,
+        "segmentsUnder6px": 0,
+        "bends": 0,
+        "lengthPx": 3551,
+        "preferredAnglePercent": 79,
+        "parallelConflict": {
+          "pairs": 1,
+          "pixels": 247
+        },
+        "transitions": 31,
+        "sceneMs": 26.1
+      },
+      "pengendapan-kahfi-ii": {
+        "visibleServices": 4,
+        "lines": 28,
+        "stops": 20,
+        "labels": 20,
+        "segmentsUnder6px": 0,
+        "bends": 3,
+        "lengthPx": 3816,
+        "preferredAnglePercent": 59,
+        "parallelConflict": {
+          "pairs": 1,
+          "pixels": 180
+        },
+        "transitions": 4,
+        "sceneMs": 11.8
+      }
+    }
+  }
+}

@@ -1,0 +1,755 @@
+{
+  "file": "portland.zip",
+  "key": "portland",
+  "hash": "2718d4ac361f1bd6dda60ee484eb959848e9f5f535ebba65df72632988238f3b",
+  "allCounts": {
+    "routes": 15,
+    "stops": 718,
+    "patterns": 105,
+    "trips": 2932
+  },
+  "selectedRoutes": 15,
+  "imports": 361,
+  "node": "v24.24.0",
+  "baseline": null,
+  "alphaBundle": null,
+  "preTarget": null,
+  "candidate": {
+    "compileMs": 811,
+    "profile": {
+      "corridorMatch": 190.4,
+      "passengerGraph": 231.6,
+      "patternGraph": 286.7,
+      "layout": 54.9,
+      "ordering": 5.5,
+      "scene": 40.7
+    },
+    "maxRssMiB": 289,
+    "serializedBytes": 625511,
+    "semantics": {
+      "passengerStops": 718,
+      "unplaced": 0,
+      "attachedStops": 718,
+      "missingRoutes": 0,
+      "patterns": 105,
+      "empty": 0,
+      "broken": 0,
+      "discontinuousPatterns": 0,
+      "foreignArcs": 0,
+      "missingPlatforms": 0,
+      "unorderedCalls": 0
+    },
+    "diagnostics": {
+      "pitch": 0.195,
+      "clearance": {
+        "pairs": 96,
+        "seeded": 0,
+        "throughBands": 176,
+        "expandedJunctions": 1,
+        "before": 8.199154186782346,
+        "after": 3.349868550503736,
+        "dampedControls": 4,
+        "damping": 1
+      },
+      "ordering": {
+        "preferences": 714,
+        "unsatisfied": 0,
+        "originalConflicts": 419
+      },
+      "junctions": {
+        "before": 223,
+        "after": 191
+      }
+    },
+    "locations": {
+      "full-network": {
+        "visibleServices": 15,
+        "lines": 766,
+        "stops": 60,
+        "labels": 31,
+        "segmentsUnder6px": 740,
+        "bends": 136,
+        "lengthPx": 4429,
+        "preferredAnglePercent": 57,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 0,
+        "frameMs": 3.5,
+        "finalInk": {
+          "crossings": 23,
+          "connectorCrossings": 0,
+          "offsetCrossings": 23,
+          "crossingsByAngle": [
+            1,
+            0,
+            3,
+            19
+          ],
+          "envelopePairs": 280,
+          "shallowEnvelopePairs": 51,
+          "unrelatedStationContacts": 0
+        }
+      },
+      "portland-central": {
+        "visibleServices": 14,
+        "lines": 474,
+        "stops": 164,
+        "labels": 80,
+        "segmentsUnder6px": 4,
+        "bends": 37,
+        "lengthPx": 9279,
+        "preferredAnglePercent": 58,
+        "parallelConflict": {
+          "pairs": 0,
+          "pixels": 0
+        },
+        "transitions": 163,
+        "frameMs": 18.6,
+        "finalInk": {
+          "crossings": 220,
+          "connectorCrossings": 131,
+          "offsetCrossings": 89,
+          "crossingsByAngle": [
+            36,
+            16,
+            58,
+            110
+          ],
+          "envelopePairs": 552,
+          "shallowEnvelopePairs": 110,
+          "unrelatedStationContacts": 0
+        },
+        "fixedPorts": {
+          "adjusted": 52,
+          "independent": {
+            "crossings": 275,
+            "connectorCrossings": 186,
+            "offsetCrossings": 89,
+            "crossingsByAngle": [
+              82,
+              25,
+              62,
+              106
+            ],
+            "envelopePairs": 553,
+            "shallowEnvelopePairs": 112,
+            "unrelatedStationContacts": 0
+          }
+        },
+        "interactiveSceneMs": {
+          "first": 28.8,
+          "pan": 51.6
+        }
+      }
+    },
+    "envelopes": {
+      "primary": "portland-central",
+      "viewport": [
+        1200,
+        840
+      ],
+      "camera": {
+        "x": -810.1923374798869,
+        "y": 1040.9367305378278,
+        "k": 22.641509433962263,
+        "ratio": 11.066845846366533
+      },
+      "padding": 190,
+      "diagnostic": {
+        "trials": 208,
+        "regions": [
+          {
+            "box": [
+              586.6777358490565,
+              635.2437735849056,
+              724.6052830188678,
+              773.1713207547169
+            ],
+            "guard": [
+              516.0362264150942,
+              564.6022641509434,
+              795.24679245283,
+              843.8128301886792
+            ],
+            "controls": 5,
+            "seedCrossings": 14,
+            "accepted": [
+              {
+                "control": "point:46:1",
+                "changed": [
+                  46
+                ],
+                "influenced": [
+                  46,
+                  43,
+                  47,
+                  42,
+                  44,
+                  45
+                ],
+                "stepPx": 5.739622641509434,
+                "before": {
+                  "crossings": 23,
+                  "inversions": 0,
+                  "shallow": 14,
+                  "contacts": 43,
+                  "depth": 120.05377988970118
+                },
+                "after": {
+                  "crossings": 13,
+                  "inversions": 0,
+                  "shallow": 14,
+                  "contacts": 42,
+                  "depth": 70.72641974242026
+                }
+              },
+              {
+                "control": "point:47:1",
+                "changed": [
+                  47
+                ],
+                "influenced": [
+                  47,
+                  43,
+                  46,
+                  42,
+                  44,
+                  45
+                ],
+                "stepPx": 11.479245283018868,
+                "before": {
+                  "crossings": 13,
+                  "inversions": 0,
+                  "shallow": 14,
+                  "contacts": 42,
+                  "depth": 70.72641974242025
+                },
+                "after": {
+                  "crossings": 12,
+                  "inversions": 0,
+                  "shallow": 14,
+                  "contacts": 44,
+                  "depth": 71.30654856920259
+                }
+              },
+              {
+                "control": "node:38",
+                "changed": [
+                  39,
+                  40,
+                  41
+                ],
+                "influenced": [
+                  39,
+                  40,
+                  41,
+                  37,
+                  42,
+                  43
+                ],
+                "stepPx": 5.739622641509434,
+                "before": {
+                  "crossings": 15,
+                  "inversions": 0,
+                  "shallow": 11,
+                  "contacts": 43,
+                  "depth": 48.43940840718033
+                },
+                "after": {
+                  "crossings": 13,
+                  "inversions": 0,
+                  "shallow": 9,
+                  "contacts": 39,
+                  "depth": 47.85294933409214
+                }
+              },
+              {
+                "control": "point:41:1",
+                "changed": [
+                  41
+                ],
+                "influenced": [
+                  41,
+                  39,
+                  40,
+                  508
+                ],
+                "stepPx": 5.739622641509434,
+                "before": {
+                  "crossings": 6,
+                  "inversions": 0,
+                  "shallow": 2,
+                  "contacts": 22,
+                  "depth": 6.366579441811902
+                },
+                "after": {
+                  "crossings": 5,
+                  "inversions": 0,
+                  "shallow": 2,
+                  "contacts": 23,
+                  "depth": 6.366579441811902
+                }
+              }
+            ]
+          },
+          {
+            "box": [
+              635.2437735849056,
+              538.1116981132075,
+              773.1713207547169,
+              676.0392452830188
+            ],
+            "guard": [
+              564.6022641509434,
+              467.4701886792452,
+              843.8128301886792,
+              746.680754716981
+            ],
+            "controls": 4,
+            "seedCrossings": 17,
+            "accepted": [
+              {
+                "control": "node:2546",
+                "changed": [
+                  50,
+                  52,
+                  510
+                ],
+                "influenced": [
+                  50,
+                  52,
+                  510,
+                  48,
+                  49,
+                  51,
+                  280,
+                  511
+                ],
+                "stepPx": 5.739622641509434,
+                "before": {
+                  "crossings": 22,
+                  "inversions": 4,
+                  "shallow": 6,
+                  "contacts": 63,
+                  "depth": 10.906947629289952
+                },
+                "after": {
+                  "crossings": 20,
+                  "inversions": 4,
+                  "shallow": 6,
+                  "contacts": 59,
+                  "depth": 10.074103493573816
+                }
+              },
+              {
+                "control": "point:280:1",
+                "changed": [
+                  280
+                ],
+                "influenced": [
+                  280,
+                  510,
+                  511,
+                  54,
+                  279
+                ],
+                "stepPx": 11.479245283018868,
+                "before": {
+                  "crossings": 16,
+                  "inversions": 1,
+                  "shallow": 6,
+                  "contacts": 36,
+                  "depth": 8.320676642924354
+                },
+                "after": {
+                  "crossings": 14,
+                  "inversions": 1,
+                  "shallow": 3,
+                  "contacts": 34,
+                  "depth": 3.876822605950299
+                }
+              }
+            ]
+          },
+          {
+            "box": [
+              683.8098113207546,
+              538.1116981132075,
+              821.737358490566,
+              676.0392452830188
+            ],
+            "guard": [
+              613.1683018867924,
+              467.4701886792452,
+              892.3788679245282,
+              746.680754716981
+            ],
+            "controls": 2,
+            "seedCrossings": 6,
+            "accepted": []
+          },
+          {
+            "box": [
+              343.84754716981126,
+              586.6777358490565,
+              481.77509433962257,
+              724.6052830188678
+            ],
+            "guard": [
+              273.206037735849,
+              516.0362264150942,
+              552.4166037735848,
+              795.24679245283
+            ],
+            "controls": 0,
+            "seedCrossings": 3,
+            "accepted": []
+          },
+          {
+            "box": [
+              586.6777358490565,
+              586.6777358490565,
+              724.6052830188678,
+              724.6052830188678
+            ],
+            "guard": [
+              516.0362264150942,
+              516.0362264150942,
+              795.24679245283,
+              795.24679245283
+            ],
+            "controls": 6,
+            "seedCrossings": 10,
+            "accepted": [
+              {
+                "control": "point:45:1",
+                "changed": [
+                  45
+                ],
+                "influenced": [
+                  45,
+                  276,
+                  278,
+                  42,
+                  44,
+                  46,
+                  47
+                ],
+                "stepPx": 5.739622641509434,
+                "before": {
+                  "crossings": 11,
+                  "inversions": 0,
+                  "shallow": 14,
+                  "contacts": 45,
+                  "depth": 75.48593388427086
+                },
+                "after": {
+                  "crossings": 8,
+                  "inversions": 0,
+                  "shallow": 14,
+                  "contacts": 46,
+                  "depth": 76.95816192420048
+                }
+              },
+              {
+                "control": "point:47:1",
+                "changed": [
+                  47
+                ],
+                "influenced": [
+                  47,
+                  43,
+                  46,
+                  42,
+                  44,
+                  45
+                ],
+                "stepPx": 5.739622641509434,
+                "before": {
+                  "crossings": 6,
+                  "inversions": 0,
+                  "shallow": 12,
+                  "contacts": 44,
+                  "depth": 72.19231753604403
+                },
+                "after": {
+                  "crossings": 5,
+                  "inversions": 0,
+                  "shallow": 11,
+                  "contacts": 42,
+                  "depth": 75.66111016634065
+                }
+              }
+            ]
+          },
+          {
+            "box": [
+              392.41358490566034,
+              586.6777358490565,
+              530.3411320754717,
+              724.6052830188678
+            ],
+            "guard": [
+              321.7720754716981,
+              516.0362264150942,
+              600.982641509434,
+              795.24679245283
+            ],
+            "controls": 0,
+            "seedCrossings": 1,
+            "accepted": []
+          }
+        ],
+        "adjustedCorridors": 10,
+        "maxDisplacement": 11.4792452830189,
+        "totalDisplacement": 57.39622641509434,
+        "solverMs": 522.8680590000001,
+        "changedPorts": 61
+      },
+      "fixedRibbonPairs": {
+        "pairs": 81,
+        "before": 89,
+        "after": 65,
+        "haloBefore": {
+          "crossings": 249,
+          "connectorCrossings": 142,
+          "offsetCrossings": 107,
+          "crossingsByAngle": [
+            37,
+            20,
+            69,
+            123
+          ],
+          "envelopePairs": 647,
+          "shallowEnvelopePairs": 122,
+          "unrelatedStationContacts": 0
+        },
+        "haloAfter": {
+          "crossings": 214,
+          "connectorCrossings": 129,
+          "offsetCrossings": 85,
+          "crossingsByAngle": [
+            24,
+            13,
+            59,
+            118
+          ],
+          "envelopePairs": 626,
+          "shallowEnvelopePairs": 110,
+          "unrelatedStationContacts": 0
+        },
+        "outsideCropBefore": 18,
+        "outsideCropAfter": 18
+      },
+      "fixedMovements": {
+        "control": 180,
+        "common": 180,
+        "new": 0,
+        "connectorEventsBefore": 142,
+        "connectorEventsAfter": 129
+      },
+      "timings": {
+        "control": {
+          "freshLayoutPlanMs": 38.00832599999967,
+          "pan": {
+            "samples": 20,
+            "median": 17.057736000000205,
+            "p95": 22.90138399999978
+          },
+          "selected": null
+        },
+        "treatment": {
+          "freshLayoutPlanMs": 34.36301400000002,
+          "pan": {
+            "samples": 20,
+            "median": 13.3954090000002,
+            "p95": 19.425912999999582
+          },
+          "selected": null
+        }
+      },
+      "through": {
+        "baselineThroughTurns": 1037,
+        "changed": 11,
+        "over20Before": 48,
+        "over20After": 49,
+        "largestIncreases": [
+          {
+            "arcs": [
+              -511,
+              -512
+            ],
+            "before": 0.1371562659517692,
+            "after": 9.661599969070739
+          },
+          {
+            "arcs": [
+              512,
+              511
+            ],
+            "before": 0.1371562659517692,
+            "after": 9.661599969070739
+          },
+          {
+            "arcs": [
+              -509,
+              -42
+            ],
+            "before": 1.3188538126824187,
+            "after": 10.378702575522007
+          },
+          {
+            "arcs": [
+              42,
+              509
+            ],
+            "before": 1.3188538126824187,
+            "after": 10.378702575522007
+          },
+          {
+            "arcs": [
+              53,
+              -52
+            ],
+            "before": 17.438128503674825,
+            "after": 21.268615271726315
+          },
+          {
+            "arcs": [
+              47,
+              -45
+            ],
+            "before": 2.3241180604418483,
+            "after": 2.4511525646301413
+          }
+        ]
+      },
+      "locations": {
+        "full-network": {
+          "before": {
+            "visibleServices": 15,
+            "lines": 766,
+            "stops": 60,
+            "labels": 31,
+            "segmentsUnder6px": 740,
+            "bends": 136,
+            "lengthPx": 4429,
+            "preferredAnglePercent": 57,
+            "parallelConflict": {
+              "pairs": 0,
+              "pixels": 0
+            },
+            "transitions": 0,
+            "finalInk": {
+              "crossings": 23,
+              "connectorCrossings": 0,
+              "offsetCrossings": 23,
+              "crossingsByAngle": [
+                1,
+                0,
+                3,
+                19
+              ],
+              "envelopePairs": 280,
+              "shallowEnvelopePairs": 51,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 15,
+            "lines": 766,
+            "stops": 60,
+            "labels": 31,
+            "segmentsUnder6px": 740,
+            "bends": 136,
+            "lengthPx": 4431,
+            "preferredAnglePercent": 57,
+            "parallelConflict": {
+              "pairs": 0,
+              "pixels": 0
+            },
+            "transitions": 0,
+            "finalInk": {
+              "crossings": 23,
+              "connectorCrossings": 0,
+              "offsetCrossings": 23,
+              "crossingsByAngle": [
+                1,
+                0,
+                6,
+                16
+              ],
+              "envelopePairs": 278,
+              "shallowEnvelopePairs": 42,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        },
+        "portland-central": {
+          "before": {
+            "visibleServices": 14,
+            "lines": 474,
+            "stops": 164,
+            "labels": 80,
+            "segmentsUnder6px": 4,
+            "bends": 37,
+            "lengthPx": 9279,
+            "preferredAnglePercent": 58,
+            "parallelConflict": {
+              "pairs": 0,
+              "pixels": 0
+            },
+            "transitions": 163,
+            "finalInk": {
+              "crossings": 220,
+              "connectorCrossings": 131,
+              "offsetCrossings": 89,
+              "crossingsByAngle": [
+                36,
+                16,
+                58,
+                110
+              ],
+              "envelopePairs": 552,
+              "shallowEnvelopePairs": 110,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "after": {
+            "visibleServices": 14,
+            "lines": 474,
+            "stops": 164,
+            "labels": 80,
+            "segmentsUnder6px": 3,
+            "bends": 37,
+            "lengthPx": 9303,
+            "preferredAnglePercent": 57,
+            "parallelConflict": {
+              "pairs": 0,
+              "pixels": 0
+            },
+            "transitions": 163,
+            "finalInk": {
+              "crossings": 185,
+              "connectorCrossings": 118,
+              "offsetCrossings": 67,
+              "crossingsByAngle": [
+                23,
+                9,
+                48,
+                105
+              ],
+              "envelopePairs": 531,
+              "shallowEnvelopePairs": 98,
+              "unrelatedStationContacts": 0
+            }
+          },
+          "visibleRoutesIdentical": true
+        }
+      }
+    }
+  }
+}

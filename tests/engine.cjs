@@ -8,7 +8,7 @@ const tableNames = fs.readdirSync(path.join(work,'feed'));
 async function run(name,input,args,feed=false){
   const logs=[];
   const t=performance.now();
-  const make=require(path.join(root,'dist/loom/engine',name+'.js'));
+  const make=require(path.join(root,'legacy/loom/engine',name+'.js'));
   const m=await make({noInitialRun:true,printErr:s=>logs.push(s),print:s=>logs.push('STDOUT:'+s)});
   m.FS.writeFile('/input',input || '');
   if(feed){m.FS.mkdir('/feed');for(const file of tableNames)m.FS.writeFile('/feed/'+file,fs.readFileSync(path.join(work,'feed',file)));}
