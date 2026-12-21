@@ -588,8 +588,9 @@ function renderRouteDetail(id,el,names,body,scroll){
   }
   select.value=String(ps.indexOf(current));
   select.setAttribute('aria-label','Route pattern');
+  const controls=node('div','route-controls');
   selector.append(label,select);controls.append(selector);
-  body.append(seq);
+  body.append(controls,seq);
 
   const draw=p=>{
     const frag=document.createDocumentFragment();
