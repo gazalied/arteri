@@ -1,7 +1,7 @@
 import {routeColor} from './feed.mjs';
 import {metersPerPixel,mercatorCamera,onScreen} from './viewport.mjs';
 import {contextInk,contextOpacity} from './diagram.mjs';
-const STYLES=['https://tiles.openfreemap.org/styles/positron','https://tiles.openfreemap.org/styles/dark'];
+const STYLES=['https://tiles.openfreemap.org/styles/liberty','https://tiles.openfreemap.org/styles/dark'];
 const fc=features=>({type:'FeatureCollection',features});
 const f=(type,coordinates,properties)=>({type:'Feature',geometry:{type,coordinates},properties});
 const background=dark=>({version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':dark?'#171d28':'#edf1f7'}}]});

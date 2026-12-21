@@ -13,7 +13,7 @@ const bundleRenderer='bundle-v2';
 const rendererName=renderer=>renderer===bundleRenderer?'Bundle v2':'Classic';
 let requestedRenderer=new URL(location.href).searchParams.get('schematic')===bundleRenderer?bundleRenderer:'classic';
 const fmt='arteri-map', LEGACY=['arteri-0.1.0','arteri-0.0.2','arteri-0.0.3','arteri-0.0.4','arteri-0.0.5','arteri-0.0.6','arteri-0.0.7','arteri-0.0.8','arteri-0.0.9','arteri-0.0.10','arteri-0.0.11','arteri-0.0.12','arteri-0.0.13'], SVG='http://www.w3.org/2000/svg';
-const state={id:0,busy:false,list:'routes',mode:'diagram',laneMode:'detailed',grid:false,labels:true,hidden:new Set(),routes:new Map(),stops:new Map(),patterns:new Map(),nodeForStop:new Map(),focus:null,selection:null,layout:null,full:null,feed:null,basemap:null,fallback:false};
+const state={id:0,busy:false,list:'routes',mode:'geo',laneMode:'detailed',grid:false,labels:true,hidden:new Set(),routes:new Map(),stops:new Map(),patterns:new Map(),nodeForStop:new Map(),focus:null,selection:null,layout:null,full:null,feed:null,basemap:null,fallback:false};
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
 function icon(id){const s=document.createElementNS(SVG,'svg'),u=document.createElementNS(SVG,'use');u.setAttribute('href','#i-'+id);s.setAttribute('aria-hidden','true');s.append(u);return s;}
 function button(text,fn,cls='text-btn'){const b=node('button',cls,text);b.type='button';b.onclick=fn;return b;}
@@ -23,8 +23,9 @@ let remembered;try{
   if(saved==='compact'||saved==='detailed')state.laneMode=saved;
   state.grid=localStorage.getItem('arteri-grid')==='on';
 }catch(_){}
-state.dark=remembered?remembered==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
-const diagram=new DiagramView($('schematic'),{pick,zoom:k=>{if(state.mode==='diagram')scale(k);},detail:d=>{state.sceneDetail=d;if(state.mode==='diagram')updateBadge();}});
+state.dark=remembered?remembered==='dark':matchMedia('(min-width: 761px) and (prefers-color-scheme: dark)').matches;
+// Retain schematic modules for research, but do not instantiate the public renderer.
+const diagram={setOptions(){},setLayout(){},draw(){}};
 const drawFallback=new DiagramView($('fallbackCanvas'),{pick:h=>pick(h?.type==='stop'?{type:'geoStop',id:drawFallback.layout?.stops[h.id]?.stopIds[0]}:h),zoom:k=>{if(state.mode==='geo'&&state.fallback)scale(k);}});
 let field=null,geo=null,worker=null,viewRequest=0,viewTransfer=null,flashTimer;
 const colors=(id)=>routeColor(state.routes.get(id)?.diagramColor,state.dark);
@@ -104,9 +105,9 @@ function phase(text,kind='',percent=null){
 function resultState(){
   $('saveSvg').disabled=!state.layout||state.layout.corridors.length===0;
   $('saveMap').disabled=!state.layout||!state.feed;
-  $('buildShown').hidden=!state.hidden.size||state.hidden.size>=state.routes.size;
+  $('buildShown').hidden=true;
   $('buildShown').disabled=state.busy;
-  $('emptyMap').hidden=!!(state.mode==='geo'?state.feed:state.layout||state.preview);
+  $('emptyMap').hidden=!!state.feed||!state.fallback;
   updateBadge();
   rendererStatus();
   if(!$('emptyMap').hidden){$('emptyMap').querySelector('h2').textContent=state.busy?'Building your map':'Open a network';$('emptyMap').querySelector('p').textContent=state.busy?(state.feed?'Geographic view is available while the schematic builds.':'Reading stops and routes on your device.'):'Choose a GTFS ZIP to start.';}
@@ -190,6 +191,7 @@ function acceptView(view,transfer){
   return true;
 }
 async function showMode(mode){
+  if(mode!=='geo')return;
   if(mode===state.mode&&(mode==='diagram'||state.fallback||geo?.map))return;
   const from=state.mode,previous=viewTransfer?.feed===state.feed?viewTransfer:null;
   const snapshot=previous||readView(from);
@@ -274,10 +276,9 @@ async function persistLayers(){
 function applyLayers(){
   const feed=combineNetworks(layers);
   if(!feed)throw Error('Keep at least one layer enabled.');
-  const id=start('relayout');
   loadFeed(feed,layers.length===1&&layers[0].demo);
-  workerForJob().postMessage({type:'model',id,model:state.feed,renderer:requestedRenderer});
-  state.workerHasFeed=true;
+  phase('Map ready · '+number(feed.counts.routes)+' routes','ready');
+  void showMode('geo');
 }
 async function updateLayers(next,persist=true){
   if(!next.some(l=>l.enabled!==false&&l.feed))throw Error('Keep at least one layer enabled.');
@@ -287,7 +288,7 @@ async function updateLayers(next,persist=true){
 async function parseLayer(file){
   if(file.size>MAX_ZIP)throw Error('Choose a GTFS ZIP under 32 MiB.');
   const buffer=await file.arrayBuffer();
-  const reader=new Worker(new URL('./compile-worker.mjs',import.meta.url),{type:'module'});
+  const reader=new Worker(new URL('./feed-reader-worker.mjs',import.meta.url),{type:'module'});
   try{return await new Promise((resolve,reject)=>{
     reader.onmessage=({data})=>{
       if(data.type==='feed')resolve(data.feed);
@@ -310,16 +311,8 @@ async function loadFile(file,base=false,isDemo=false){
       const other=layers.filter(l=>l.id!=='base');
       const layer={id:'base',label:saved.feed.name,feed:saved.feed,enabled:true};
       if(other.length){await updateLayers([layer,...other]);return;}
-      const recompile=LEGACY.includes(saved.engine);
-      layers=[layer];start('restore');loadFeed(saved.feed,false);state.workerHasFeed=false;state.hidden=new Set(saved.hidden||[]);
-      if(['compact','detailed'].includes(saved.display?.mode))state.laneMode=saved.display.mode;
-      if(typeof saved.display?.grid==='boolean')state.grid=saved.display.grid;
-      diagramControls();setLayout(saved.layout,saved.layoutRoutes??null);state.busy=false;
-      phase('Compiled map opened · '+number(saved.layout.stats.routes)+' routes','ready');
-      void showMode('diagram');renderList();resultState();
-      if(recompile)recompileVisible(!saved.layoutRoutes);
-      else if((saved.layout.engine===bundleRenderer)!==(requestedRenderer===bundleRenderer))
-        buildSchematic('renderer',saved.layoutRoutes??null);
+      layers=[layer];loadFeed(saved.feed,false);state.hidden=new Set(saved.hidden||[]);
+      mapOptions();phase('Saved network opened','ready');void showMode('geo');renderList();resultState();
       await persistLayers();return;
     }
     const feed=await parseLayer(file);
@@ -577,14 +570,7 @@ function renderRouteDetail(id,el,names,body,scroll){
   },'text-btn fit-route'));
   names.append(caption);
 
-  const controls=node('div','route-controls'),views=node('div','route-views');
-  views.setAttribute('role','group');views.setAttribute('aria-label','Route map view');
-  for(const [key,label] of [['diagram','Diagram'],['geo','Geographic']]){
-    const tab=button(label,()=>showMode(key),'route-view');tab.dataset.routeView=key;
-    tab.setAttribute('aria-pressed',String(state.mode===key));views.append(tab);
-  }
-  controls.append(views);
-  body.append(controls);
+
   if(!ps.length){body.append(node('p','route-empty','This route has no usable stops in the feed.'));return;}
 
   const seq=node('ol','sequence route-timeline');seq.setAttribute('aria-label','Stops in travel order');
@@ -683,6 +669,28 @@ for(const [id,base] of [['fileInput',false],['baseInput',true]])$(id).onchange=e
   const f=e.target.files[0];e.target.value='';void loadFile(f,base).catch(e=>field?.error(e.message));
 };
 $('fieldSearch').onclick=()=>{field?.close();togglePanel(true);$('search').focus();};
+$('mobileSearch').onclick=()=>{if($('networkPanel').classList.contains('open')){togglePanel(false);return;}$('fieldSearch').click();};
+$('mobileSearchClose').onclick=()=>{togglePanel(false);$('mobileSearch').focus();};
+$('mobileSettings').onclick=()=>$('settingsToggle').click();
+const fullButton=$('mobileFullscreen');
+const installedFull=matchMedia('(display-mode: fullscreen)');
+const refreshFullscreen=()=>{
+  fullButton.hidden=installedFull.matches&&!document.fullscreenElement;
+  fullButton.textContent=document.fullscreenElement?'Exit full screen':'Full screen';
+};
+fullButton.onclick=async()=>{
+  $('mobileMapTools').open=false;
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+    else phase('Full screen depends on your browser. Try the installed app.','');
+  }catch{phase('Full screen is not available in this browser window.','');}
+};
+document.addEventListener('fullscreenchange',()=>{refreshFullscreen();geo?.resize();drawFallback.resize();});
+installedFull.addEventListener?.('change',refreshFullscreen);
+refreshFullscreen();
+
+$('mobileMapTools').addEventListener('click',event=>{const tool=event.target.closest('[data-mobile-field]')?.dataset.mobileField;if(!tool)return;$('mobileMapTools').open=false;document.querySelector('#fieldDock [data-field="'+tool+'"]').click();});
 for(const ev of ['dragenter','dragover'])$('dropZone').addEventListener(ev,e=>{e.preventDefault();$('dropZone').classList.add('dragover');});
 $('dropZone').addEventListener('dragleave',e=>{if(!$('dropZone').contains(e.relatedTarget))$('dropZone').classList.remove('dragover');});
 $('dropZone').addEventListener('drop',e=>{e.preventDefault();$('dropZone').classList.remove('dragover');const f=e.dataTransfer.files[0];void loadFile(f,!!f?.name.toLowerCase().endsWith('.json')).catch(e=>field?.error(e.message));});
@@ -752,10 +760,10 @@ drawFallback.events.tap=(x,y)=>{
   const {cam,layout}=drawFallback;if(!cam||!layout?.reference)return false;
   return field.tap(geographicPoint([(x-cam.x)/cam.k,(y-cam.y)/cam.k],layout.reference));
 };
-theme(state.dark);diagramControls();resultState();
+theme(state.dark);diagramControls();resultState();void showMode('geo');
 void (async()=>{
   const saved=await restoreLocal('layers').catch(()=>null);
   if(state.feed||reading)return;
   if(saved?.version===1&&Array.isArray(saved.layers)&&saved.layers.some(l=>l.enabled!==false&&l.feed))await updateLayers(saved.layers,false);
-  else await demo();
+  else phase('Open a GTFS feed when you are ready','');
 })().catch(e=>failed(e.message));

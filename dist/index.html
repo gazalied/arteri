@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8faff">
-<title>Arteri · Alpha 0.0.16</title>
-<meta name="description" content="Open a GTFS feed and explore its geographic network and schematic transit diagram.">
+<title>Arteri · Pre-Beta</title>
+<meta name="description" content="Open a GTFS feed and explore its geographic transit network.">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/svg+xml" href="./mark.svg">
@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="./vendor/maplibre-gl.css">
 <link rel="stylesheet" href="./arteri.css">
 <link rel="stylesheet" href="./field.css">
+<link rel="stylesheet" href="./prebeta.css">
 </head>
 <body>
 <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -48,8 +49,8 @@
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3zm3 0v6h10V3M7 21v-8h10v8"/></symbol>
 </svg>
 <header class="toolbar">
-  <div class="brand"><img src="./mark.svg" alt="" width="39" height="39"><div><div class="wordmark">Arteri<span class="brand-point">.</span></div><span class="product">TRANSIT MAP STUDIO</span></div><span class="version">ALPHA 0.0.16</span></div>
-  <nav class="switch" aria-label="Map view">
+  <div class="brand"><img src="./mark.svg" alt="" width="39" height="39"><div><div class="wordmark">Arteri<span class="brand-point">.</span></div><span class="product">TRANSIT MAP STUDIO</span></div><span class="version">PRE-BETA</span></div>
+  <nav class="switch" aria-label="Map view" hidden>
     <button id="geoTab" type="button" data-mode="geo" aria-pressed="false"><svg><use href="#i-geo"/></svg><span>Geographic</span></button>
     <button id="diagramTab" type="button" data-mode="diagram" aria-pressed="true"><svg><use href="#i-diagram"/></svg><span>Schematic</span></button>
   </nav>
@@ -61,6 +62,7 @@
 </header>
 <main class="workspace">
   <aside class="panel" id="networkPanel" aria-label="Network controls">
+    <button type="button" id="mobileSearchClose" class="icon-btn mobile-search-close" aria-label="Close search"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     <div class="source" id="dropZone">
       <div class="kicker">NETWORK</div>
       <h1 id="networkTitle">Transit network</h1>
@@ -82,11 +84,12 @@
     <div class="sidebar-footer"><button id="buildShown" class="text-btn" hidden>Re-layout visible routes</button><button id="aboutButton" class="text-btn"><svg><use href="#i-info"/></svg> About Arteri</button></div>
   </aside>
   <section class="mapstage" aria-label="Network map">
-    <div class="maplayer schematic" id="schematicLayer"><canvas tabindex="0" id="schematic" aria-label="Interactive network diagram. Drag to move, scroll or pinch to zoom."></canvas></div>
-    <div id="geographic" class="maplayer" aria-label="Geographic transit map" hidden></div>
+    <div class="maplayer schematic" id="schematicLayer" hidden><canvas tabindex="0" id="schematic" aria-label="Interactive network diagram. Drag to move, scroll or pinch to zoom."></canvas></div>
+    <div id="geographic" class="maplayer" aria-label="Geographic transit map"></div>
     <div id="mapFallback" class="maplayer schematic" hidden><canvas tabindex="0" id="fallbackCanvas" aria-label="Interactive route geometry without street tiles"></canvas></div>
     <div id="cameraMatch" class="view-match" aria-hidden="true" hidden><i></i></div>
     <svg id="fieldOverlay" class="field-overlay" aria-hidden="true" hidden><polyline id="fieldTraceHalo"/><polyline id="fieldTrace"/><g id="fieldPins"/><g id="fieldPosition"><circle id="fieldRadius"/><circle id="fieldDot" r="6"/></g></svg>
+    <div class="mobile-map-controls"><button class="mobile-map-search" id="mobileSearch"><svg aria-hidden="true"><use href="#i-search"/></svg> Search routes or stops</button><details id="mobileMapTools"><summary aria-label="Map tools">⋯</summary><div class="mobile-tool-menu"><button id="mobileSettings">Settings & layers</button><button id="mobileFullscreen">Full screen</button><button data-mobile-field="ride">Ride</button><button data-mobile-field="lens">Camera</button><button data-mobile-field="record">Record</button></div></details></div>
     <div class="map-top">
       <div class="diagram-tools" id="diagramTools">
         <div class="diagram-switch" role="group" aria-label="Schematic detail">
@@ -130,7 +133,7 @@
   <div class="footer-tools"><button id="labelsToggle" class="text-btn" aria-pressed="true">Labels on</button><span id="scale">—</span><span class="private-note">Files stay on this device</span></div>
 </footer>
 <input type="file" id="draftInput" accept=".json" hidden>
-<div hidden id="settingsActions">    <details class="export" id="exportMenu">
+<div hidden id="settingsActions">    <details class="export" id="exportMenu" hidden>
       <summary class="btn">Export <svg><use href="#i-down"/></svg></summary>
       <div class="menu">
         <button id="saveSvg">Export current schematic SVG</button>
@@ -143,11 +146,11 @@
 </dialog>
 <dialog id="about">
   <form method="dialog"><button class="icon-btn dismiss" aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
-  <div class="dialog-body"><img src="./mark.svg" width="42" height="42" alt=""><h2>Arteri <span>Alpha 0.0.16</span></h2>
-    <p>Open a GTFS Schedule ZIP to compare the geographic routes with a schematic. Click any route or stop to inspect it.</p>
-    <p>Compact groups services that share a corridor. Detailed separates boarding patterns and shows one-way stops as you zoom in. Both use the same diagram grid. Select a route to highlight one trip pattern. A stop can show nearby stops by straight-line distance, separately from transfers listed in the feed.</p>
+  <div class="dialog-body"><img src="./mark.svg" width="42" height="42" alt=""><h2>Arteri <span>Pre-Beta</span></h2>
+    <p>Open a GTFS Schedule ZIP and explore routes on the map. Click any route or stop to inspect it.</p>
+    <p>Select a route to inspect a trip pattern, or tap a stop for routes, nearby stops and listed transfers.</p>
     <p>MapLibre draws the geographic map. Streets and place names come from <a href="https://openfreemap.org/">OpenFreeMap</a> and OpenStreetMap. The demo is fictional. Dashed sections use stop order where GTFS shapes do not give a continuous path. A crossing does not indicate a transfer.</p>
-    <p><a href="./loom/index.html">Open the original LOOM tool</a> · <a href="./credits.html">Source and credits</a></p>
+    <p><a href="./credits.html">Source and credits</a></p>
   </div>
 </dialog>
 <script type="module" src="./arteri.mjs"></script>
