@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {unzipTables,makeNetwork} from '../dist/feed.mjs';
+import {stationIndex,patternGroups,serviceAt} from '../dist/mobile-network.mjs';
 import {compileLayout} from './reference/legacy-layout.mjs';
 const require=createRequire(import.meta.url),zip=require('../dist/loom/vendor/fflate.js');
 const files=process.argv.slice(2);
@@ -33,4 +34,20 @@ for(const p of files.length?files:['dist/demo.zip']){
     if(ids.length<9)assert.deepEqual(await compileLayout(feed,ids),l,'Layout must be deterministic');
     console.log(JSON.stringify({file:p.split('/').pop(),importMs:+importMs.toFixed(1),layoutMs:+layoutMs.toFixed(1),...l.stats,hasFallback:feed.hasFallback}));
   }
+}
+
+// Mobile station presentation does not invent groups from similar names or nearby coordinates.
+{
+  const f={groups:[{id:'P',name:'Exchange',xy:[10,10],stationTransfers:['Q']},{id:'Q',name:'Link',xy:[12,10]}],
+    stops:[{id:'a',parent:'P',name:'Exchange',xy:[1,1],routes:['1']},{id:'b',parent:'P',name:'Exchange',xy:[1.1,1],routes:['2']},
+      {id:'c',name:'Exchange',xy:[1.101,1],routes:['3']},{id:'d',parent:'Q',name:'Link',xy:[1.102,1],routes:['4']}]};
+  const {byStop}=stationIndex(f);assert.equal(byStop.get('a'),byStop.get('b'));assert.notEqual(byStop.get('a'),byStop.get('c'));
+  assert.deepEqual([...byStop.get('a').routes],['1','2']);assert.deepEqual(byStop.get('a').stationTransfers,['Q']);
+  assert.ok(f.stops.some(s=>s.parent==='P'&&s.xy===byStop.get('a').xy));
+  const patterns=[{stops:['a','c','d'],access:['00','00','10'],directions:['0']},
+    {stops:['d','a','c'],access:['00','10','00'],directions:['1']},
+    {stops:['a','c','b'],directions:['0']},{stops:['a','d','c','a'],directions:['0']}];
+  assert.equal(patternGroups(patterns,x=>x,x=>byStop.get(x)?.id||x).length,3);
+  assert.deepEqual(serviceAt(patterns.slice(0,2),['a']).map(x=>x.board),[true,false]);
+  assert.deepEqual(serviceAt(patterns.slice(0,1),['d']).map(x=>x.board),[false]);
 }

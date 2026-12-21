@@ -1,4 +1,4 @@
-# Arteri · Alpha 0.0.16
+# Arteri · Mobile Pre-Beta / Desktop Alpha 0.0.16
 
 A browser transit map studio. Open a GTFS Schedule ZIP to explore a geographic map in MapLibre or an interactive corridor diagram. GTFS processing takes place locally in a worker. No API key or GTFS upload endpoint is required.
 
@@ -33,4 +33,4 @@ The older stop-only compiler lives in `tests/reference/` for comparison. The dep
 
 The original Freiburg LOOM browser wrapper remains at `dist/loom/index.html`; its license, engine source, patches and credits are included. Arteri's compiler is independent of those WebAssembly stages.
 
-On phones, Search is in the bottom dock. Settings contains layers and exports. Drag the sheet handle to resize or close it. In Geographic, tap a transit stroke to see routes on that section; the compass resets map rotation. Camera groups close stops with the same name and shows approximate, selectable markers within 320 m. The manifest supports standalone installation on compatible browsers; offline startup is not provided.
+On phones (up to 720 CSS px), Pre-Beta opens on the geographic map with search and Settings at the top. Drag a route or stop card down to peek, or up to see more, without moving the map. All enabled routes are visible on Home. Route directions and via patterns are selected independently. Stations with an explicit GTFS parent have one map marker, but the individual stop IDs and calls remain available in the station card. The desktop UI and schematic tools are unchanged. Settings contains layers and exports where available. In Geographic, tap a transit stroke to see routes on that section; the compass resets map rotation. Camera groups close stops with the same name and shows approximate, selectable markers within 320 m. The manifest supports standalone installation on compatible browsers; offline startup is not provided.

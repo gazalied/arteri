@@ -37,8 +37,8 @@ function taggedModel(l,t,prefix,label){
   if(memo?.key===key)return memo.model;
   const model={
     routes:f.routes.map(r=>({...r,id:t(r.id),sourceLabel:r.sourceLabel||label})),
-    stops:f.stops.map(s=>({...s,id:t(s.id),parent:t(s.parent),routes:s.routes.map(t),transfers:s.transfers.map(t),sourceLabel:s.sourceLabel||label})),
-    groups:f.groups.map(g=>({...g,id:t(g.id)})),
+    stops:f.stops.map(s=>({...s,id:t(s.id),parent:t(s.parent),routes:s.routes.map(t),transfers:s.transfers.map(t),...(s.stationTransfers?.length?{stationTransfers:s.stationTransfers.map(t)}:{}),sourceLabel:s.sourceLabel||label})),
+    groups:f.groups.map(g=>({...g,id:t(g.id),...(g.stationTransfers?.length?{stationTransfers:g.stationTransfers.map(t)}:{})})),
     patterns:f.patterns.map(p=>({...p,key:t(p.key),route:t(p.route),stops:p.stops.map(t),shapeKeys:(p.shapeKeys||[]).map(t)})),
     geometry:f.geometry.map(g=>({...g,key:t(g.key),route:t(g.route),pattern:t(g.pattern)}))
   };

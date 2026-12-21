@@ -7,6 +7,11 @@ import {GeographicView} from './geographic.mjs';
 import {patternSegments,stopService,stopServiceSegments} from './pattern-paths.mjs';
 import {nearbyStopIndex} from './nearby.mjs';
 
+import {stationIndex,patternGroups,variantName,serviceAt} from './mobile-network.mjs';
+import {installMobileSheet} from './mobile-sheet.mjs';
+
+const phone=matchMedia('(max-width: 720px)');
+let mobile=phone.matches, sheet, lastSelection=null;
 const $=id=>document.getElementById(id), number=n=>Number(n).toLocaleString('en-GB');
 const duration=ms=>ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(1)+' s';
 const bundleRenderer='bundle-v2';
@@ -55,7 +60,7 @@ function geoOptions(){
   return {hidden:state.hidden,attention:selection&&{routes:selection.routes,stops:selection.stops},
     shapeKeys:state.routePattern?.shapeKeys,pattern:state.routePattern?.key,
     stopScope:selection?.patterns?{shapeKeys:selection.shapeKeys,patternKeys:selection.patternKeys}:null,
-    geoStop:state.geoStop,dark:state.dark,labels:state.labels};
+    geoStop:state.geoStop,dark:state.dark,labels:state.labels,places:mobile?state.places:null,stopGroup:mobile&&state.selection?.group?state.selection.group:null};
 }
 function updateBadge(){
   const d=state.sceneDetail,b=$('viewBadge'),geo=state.mode==='geo';
@@ -99,6 +104,8 @@ function theme(dark){
 function phase(text,kind='',percent=null){
   $('phaseText').textContent=text;$('runStatus').dataset.state=kind;
   $('activity').hidden=percent===null;
+  $('mobileStatus').textContent=text;
+  $('mobileStatus').hidden=kind!=='error'&&percent==null;
   if(percent!==null)$('progress').value=percent;
 }
 function resultState(){
@@ -209,7 +216,7 @@ async function showMode(mode){
   if(state.fallback){
     drawFallback.resize();acceptView(drawFallback,transfer);drawFallback.draw();return;
   }
-  if(!geo)geo=new GeographicView($('geographic'),{pick,tap:xy=>field?.tap(xy),move:bearing=>{field?.overlay();$('northUp').style.setProperty('--bearing',(-bearing)+'deg');},zoom:k=>{if(state.mode==='geo')$('scale').textContent='Zoom '+k.toFixed(1);},basemap:ok=>{state.basemap=ok;notice();}});
+  if(!geo)geo=new GeographicView($('geographic'),{pick,compactAttribution:mobile,tap:xy=>field?.tap(xy),move:bearing=>{field?.overlay();$('northUp').style.setProperty('--bearing',(-bearing)+'deg');},zoom:k=>{if(state.mode==='geo')$('scale').textContent='Zoom '+k.toFixed(1);},basemap:ok=>{state.basemap=ok;notice();}});
   const map=geo;
   try{
     map.options(geoOptions());await map.open();
@@ -222,7 +229,7 @@ async function showMode(mode){
     if(request!==viewRequest)return;
     console.warn('Arteri geographic map:',error);
     state.fallback=true;geo=null;$('geographic').hidden=true;$('mapFallback').hidden=false;
-    buildFallback();acceptView(drawFallback,transfer);resultState();
+    if(state.feed)buildFallback();acceptView(drawFallback,transfer);resultState();
   }
 }
 function workerForJob(){
@@ -274,6 +281,13 @@ async function persistLayers(){
 function applyLayers(){
   const feed=combineNetworks(layers);
   if(!feed)throw Error('Keep at least one layer enabled.');
+  if(mobile){
+    if(state.busy){++state.id;worker?.terminate();worker=null;}
+    state.busy=false;state.workerHasFeed=false;
+    loadFeed(feed,layers.length===1&&layers[0].demo);
+    phase('Peta siap · '+number(feed.counts.routes)+' rute','ready');
+    return;
+  }
   const id=start('relayout');
   loadFeed(feed,layers.length===1&&layers[0].demo);
   workerForJob().postMessage({type:'model',id,model:state.feed,renderer:requestedRenderer});
@@ -287,7 +301,7 @@ async function updateLayers(next,persist=true){
 async function parseLayer(file){
   if(file.size>MAX_ZIP)throw Error('Choose a GTFS ZIP under 32 MiB.');
   const buffer=await file.arrayBuffer();
-  const reader=new Worker(new URL('./compile-worker.mjs',import.meta.url),{type:'module'});
+  const reader=new Worker(new URL(mobile?'./feed-reader-worker.mjs':'./compile-worker.mjs',import.meta.url),{type:'module'});
   try{return await new Promise((resolve,reject)=>{
     reader.onmessage=({data})=>{
       if(data.type==='feed')resolve(data.feed);
@@ -316,7 +330,8 @@ async function loadFile(file,base=false,isDemo=false){
       if(typeof saved.display?.grid==='boolean')state.grid=saved.display.grid;
       diagramControls();setLayout(saved.layout,saved.layoutRoutes??null);state.busy=false;
       phase('Compiled map opened · '+number(saved.layout.stats.routes)+' routes','ready');
-      void showMode('diagram');renderList();resultState();
+      void showMode(mobile?'geo':'diagram');renderList();resultState();
+      if(mobile){await persistLayers();return;}
       if(recompile)recompileVisible(!saved.layoutRoutes);
       else if((saved.layout.engine===bundleRenderer)!==(requestedRenderer===bundleRenderer))
         buildSchematic('renderer',saved.layoutRoutes??null);
@@ -362,7 +377,7 @@ function loadFeed(feed,example){
   viewTransfer=null;clearFlash();
   state.feed=feed;state.layout=null;state.preview=false;state.full=null;state.sceneDetail=null;state.layoutRoutes=null;state.rendererFallback=false;state.nodeForStop.clear();state.hidden=new Set();
   state.routes=new Map(feed.routes.map(r=>[r.id,r]));state.stops=new Map(feed.stops.map(s=>[s.id,s]));state.patterns=new Map();
-  state.nearby=nearbyStopIndex(feed.stops);
+  state.nearby=nearbyStopIndex(feed.stops);state.places=stationIndex(feed);lastSelection=null;
   for(const p of feed.patterns){if(!state.patterns.has(p.route))state.patterns.set(p.route,[]);state.patterns.get(p.route).push(p);}
   state.stationRoutes=new Map();
   for(const stop of feed.stops)if(stop.parent){
@@ -410,7 +425,7 @@ function renderList(){
   const box=$('entries');if(!state.feed){box.replaceChildren();return;}
   const previous=box.scrollTop, query=$('search').value.trim().toLowerCase(), fragment=document.createDocumentFragment();
   $('filterBar').hidden=!(state.list==='routes'&&(query||state.hidden.size));$('filterMatches').hidden=!query;
-  if(state.list==='routes'){
+  if(state.list==='routes'||(mobile&&state.list==='mixed')){
     const matches=matchingRoutes();$('exploreCount').textContent=number(state.routes.size-state.hidden.size)+(state.hidden.size?' enabled':' loaded');
     for(const r of matches){
       const row=node('div','route-row');row.dataset.focused=String(state.focus===r.id);row.dataset.hidden=String(state.hidden.has(r.id));
@@ -422,7 +437,17 @@ function renderList(){
       visibility.setAttribute('aria-label',(shown?'Hide ':'Show ')+r.code);visibility.title=(shown?'Hide ':'Show ')+r.code;
       row.append(target,visibility);fragment.append(row);
     }
-  }else{
+  }
+  if(mobile&&state.list==='mixed'){
+    const all=[...state.places.places.values()];
+    const hits=query?all.filter(a=>(a.name+' '+a.stops.join(' ')).toLowerCase().includes(query)).slice(0,24):[];
+    if(hits.length&&query)fragment.prepend(node('p','prebeta-list-heading','Halte'));
+    for(const a of [...hits].reverse()){
+      const row=button('',()=>pick({type:'geoStop',id:a.stops[0]},true),'stop-row');
+      row.append(icon('pin'),node('span','entry-title',a.name),node('small','',a.routes.size+' rute'));fragment.insertBefore(row,fragment.children[1]||null);
+    }
+  }
+  if(state.list==='stops'){
     const stops=state.sortedStops.filter(s=>!query||(s.name+' '+s.id).toLowerCase().includes(query));$('exploreCount').textContent=number(stops.length)+' stops';
     for(const s of stops.slice(0,120)){
       const row=button('',()=>pick({type:'geoStop',id:s.id},true),'stop-row'+(state.geoStop===s.id?' is-selected':''));
@@ -433,7 +458,7 @@ function renderList(){
   if(!fragment.childNodes.length)fragment.append(node('p','list-note',state.list==='routes'?'No matching routes.':'No matching stops.'));
   box.replaceChildren(fragment);box.scrollTop=previous;
 }
-function togglePanel(open){$('networkPanel').classList.toggle('open',open);$('panelToggle').setAttribute('aria-expanded',String(open));$('panelToggle').setAttribute('aria-label',open?'Hide network controls':'Show network controls');}
+function togglePanel(open){$('networkPanel').classList.toggle('open',open);$('mobileTopSearch').setAttribute('aria-expanded',String(open));if(!open&&mobile&&document.activeElement===$('search'))$('search').blur();$('panelToggle').setAttribute('aria-expanded',String(open));$('panelToggle').setAttribute('aria-label',open?'Hide network controls':'Show network controls');}
 function selectStopOnMap(id){
   const d=state.nodeForStop.get(id),s=state.stops.get(id);
   if(d!=null&&state.mode==='diagram')diagram.goStop(d);
@@ -452,9 +477,21 @@ function pick(h,center=false){
   }
   if(h?.type==='route'&&!state.routes.has(h.id))return;
   if(h?.type==='geoStop'&&!state.stops.has(h.id))return;
+  if(mobile&&h?.type==='geoStop'&&!h.boarding&&!h.nearby){
+    const place=state.places?.byStop.get(h.id);
+    if(place)h={...h,group:place.stops,title:place.name};
+  }
+  if(mobile&&h!==state.selection){
+    if(h&&state.selection&&(h.type!==state.selection.type||h.id!==state.selection.id||h.boarding!==state.selection.boarding))lastSelection={selection:state.selection,pattern:state.routePattern,stop:state.geoStop,previous:lastSelection,view:readView('geo')};
+    if(!h)lastSelection=null;
+    if(h?.id!==state.selection?.id||h?.type!==state.selection?.type)sheet?.reset?.();
+  }
   state.selection=h;state.geoStop=h?.type==='geoStop'?h.id:null;
   state.focus=h?.type==='route'?h.id:null;
   if(state.routePattern?.route!==state.focus)state.routePattern=state.focus?defaultPattern(state.patterns.get(state.focus)):null;
+  if(mobile&&h?.pattern&&h.pattern.route===state.focus){
+    state.routePattern=h.pattern;state.geoStop=h.boardingStop||null;
+  }
   if(state.focus&&state.hidden.has(state.focus)){state.hidden.delete(state.focus);handleVisibility();}
   if(center&&state.geoStop)selectStopOnMap(state.geoStop);
   if(h){togglePanel(false);field?.close();}
@@ -474,17 +511,30 @@ function chip(id){const r=state.routes.get(id);if(!r)return node('span');
 }
 function renderInspector(){
   const el=$('inspector'),s=state.selection,route=s?.type==='route';
-  const scroll=route&&el.dataset.route===s.id?el.querySelector('.sequence')?.scrollTop??0:0;
+  const scroll=route&&el.dataset.route===s.id?(mobile?el.querySelector('.inspect-body')?.scrollTop:el.querySelector('.sequence')?.scrollTop)??0:0;
   el.hidden=!s;el.classList.toggle('route-inspect',route);
   if(!s){delete el.dataset.route;el.replaceChildren();return;}
   el.dataset.route=route?s.id:'';
   const head=node('div','inspect-top'),names=node('div','inspect-names'),close=button('',()=>pick(null),'icon-btn close-inspect');
-  close.append(icon('close'));close.setAttribute('aria-label','Close selection');head.append(names,close);
+  close.append(icon('close'));close.setAttribute('aria-label',mobile?'Tutup':'Close selection');
+  if(mobile&&lastSelection){
+    const back=button('‹',()=>{
+      const old=lastSelection;
+      state.selection=old.selection;state.focus=old.selection.type==='route'?old.selection.id:null;
+      state.routePattern=old.pattern;state.geoStop=old.stop;lastSelection=old.previous;
+      if(old.view){if(state.fallback)drawFallback.setView(old.view);else geo?.setView(old.view);}
+      mapOptions();renderList();renderInspector();
+    },'icon-btn prebeta-back');
+    back.setAttribute('aria-label','Kembali');head.append(back);
+  }
+  head.append(names,close);
   const body=node('div','inspect-body');el.replaceChildren(head,body);
   const title=(type,text)=>names.append(node('div','kicker',type),node('h2','',text));
   if(s.type==='route'){
-    renderRouteDetail(s.id,el,names,body,scroll);
+    if(mobile)renderMobileRoute(s.id,el,names,body,scroll);
+    else renderRouteDetail(s.id,el,names,body,scroll);
   }else if(s.type==='geoStop'){
+    if(mobile){renderMobileStop(s,names,body);return;}
     const place=state.stops.get(s.id),group=s.group||[s.id];
     title(s.nearby?'Nearby boarding points':group.length>1?'Grouped stops':'Stop',s.title||place.name);
     const routes=[...new Set(group.flatMap(id=>state.stops.get(id)?.routes??[]))].sort((a,b)=>state.routes.get(a)?.rank-state.routes.get(b)?.rank);
@@ -561,6 +611,107 @@ function boardingRoutes(stop){
   for(const target of stop.transfers)for(const r of state.stops.get(target)?.routes||[])if(!direct.has(r))connections.add(r);
   const sort=(a,b)=>(state.routes.get(a)?.rank??0)-(state.routes.get(b)?.rank??0);
   return [...[...direct].sort(sort).map(id=>({id,transfer:false})),...[...connections].sort(sort).map(id=>({id,transfer:true}))];
+}
+function showBoardingRoute(id,ids){
+  const rows=serviceAt(state.patterns.get(id)||[],ids);
+  const target=rows.find(x=>x.board)||rows[0];
+  pick({type:'route',id,pattern:target?.pattern,boardingStop:target?.id});
+}
+function mobileChip(id,ids){
+  const b=chip(id);b.onclick=()=>showBoardingRoute(id,ids);return b;
+}
+const stopName=id=>state.stops.get(id)?.name||id||'';
+const placeKey=id=>state.places?.byStop.get(id)?.id||id;
+function renderMobileStop(s,names,body){
+  const ids=s.group||[s.id],place=state.places?.byStop.get(s.id);
+  names.append(node('div','kicker',s.boarding?'TITIK NAIK':'HALTE'),node('h2','',s.title||stopName(s.id)));
+  const routes=[...new Set(ids.flatMap(id=>state.stops.get(id)?.routes||[]))].sort((a,b)=>state.routes.get(a).rank-state.routes.get(b).rank);
+  const services=node('div','prebeta-stop-services');
+  services.append(node('div','inspect-subhead','Rute di halte ini · '+routes.length));
+  for(const id of routes){
+    const r=state.routes.get(id),stops=ids.filter(k=>state.stops.get(k)?.routes.includes(id)),choices=serviceAt(state.patterns.get(id)||[],stops);
+    const boards=choices.filter(x=>x.board),ends=[...new Set(boards.map(x=>stopName(x.pattern.stops.at(-1))))].filter(Boolean);
+    const row=button('',()=>showBoardingRoute(id,stops),'prebeta-service-row');
+    const tag=node('span','route-code',r.code);tag.style.setProperty('--route',colors(id));
+    const copy=node('span','prebeta-service-copy');copy.append(node('strong','',r.name),node('small','',boards.length?ends.slice(0,3).join(' / '):'Turun saja'));
+    row.append(tag,copy,node('span','prebeta-chevron','›'));services.append(row);
+  }
+  body.append(services);
+  const pointLabel=id=>{const st=state.stops.get(id);return st.platform?'Peron '+st.platform:st.name!==place?.name?st.name:st.id;};
+  if(ids.length>1){
+    const points=node('div','detail-list');
+    points.append(node('div','inspect-subhead','Titik naik · '+ids.length));
+    for(const id of ids)points.append(button(pointLabel(id)+' · '+state.stops.get(id).routes.map(r=>state.routes.get(r)?.code).filter(Boolean).join(', '),()=>pick({type:'geoStop',id,boarding:true,title:stopName(id)+' · '+pointLabel(id)},true),'prebeta-service-row'));
+    body.append(points);
+  }
+  const gtfs=new Map();
+  for(const id of ids)for(const ref of [...(state.stops.get(id)?.transfers||[]),...(state.stops.get(id)?.stationTransfers||[]),...(place?.stationTransfers||[])]){
+    const p=state.places.byStop.get(ref)||state.places.places.get(JSON.stringify(['station',ref]));
+    if(p&&!p.stops.some(k=>ids.includes(k))&&p!==place)gtfs.set(p.id,p);
+  }
+  if(gtfs.size){
+    const box=node('div','detail-list');box.append(node('div','inspect-subhead','Transfer di GTFS'));
+    for(const p of gtfs.values())box.append(button(p.name,()=>pick({type:'geoStop',id:p.stops[0]},true),'prebeta-service-row'));body.append(box);
+  }
+  const nearby=state.nearby(place?.stops||ids,[...gtfs.values()].flatMap(p=>p.stops)),seen=new Set();
+  const around=node('div','detail-list');around.append(node('div','inspect-subhead','Halte sekitar · jarak lurus'));
+  for(const {id,meters} of nearby){
+    const k=placeKey(id);if(seen.has(k))continue;seen.add(k);
+    around.append(button((state.places.byStop.get(id)?.name||stopName(id))+' · '+meters+' m',()=>pick({type:'geoStop',id},true),'prebeta-service-row'));
+  }
+  if(around.children.length>1)body.append(around);
+}
+function renderMobileRoute(id,el,names,body,scroll){
+  const route=state.routes.get(id),ps=state.patterns.get(id)||[];
+  el.style.setProperty('--route-accent',colors(id));
+  const h=node('h2','route-title'),badge=node('span','route-id-badge',route.code);
+  h.append(badge,document.createTextNode(' '+route.name));names.append(h);
+  if(!ps.length){body.append(node('p','route-empty','Rute ini belum punya daftar halte.'));return;}
+  const groups=patternGroups(ps,stopName,placeKey),p=state.routePattern||ps[0],active=groups.find(g=>g.patterns.includes(p))||groups[0];
+  const set=(pattern)=>{
+    if(!pattern||pattern===state.routePattern)return;
+    state.routePattern=pattern;
+    if(!pattern.stops.includes(state.geoStop))state.geoStop=null;
+    mapOptions();renderInspector();
+    const panel=el.querySelector('.inspect-body');if(panel)panel.scrollTop=0;
+  };
+  const controls=node('div','route-controls prebeta-variant-controls');
+  const select=node('select','pattern-list prebeta-direction');select.setAttribute('aria-label','Arah');
+  for(const g of groups){const opt=node('option','',g.title);opt.value=g.key;select.append(opt);}
+  select.value=active.key;select.onchange=()=>{const g=groups.find(g=>g.key===select.value);if(g)set(defaultPattern(g.patterns));};
+  controls.append(select);
+  if(active.patterns.length>1||active.loop){
+    const variant=node('select','pattern-list prebeta-variant');variant.setAttribute('aria-label','Via');
+    active.patterns.forEach((q,i)=>{
+      const name=variantName(q,active,stopName,placeKey),label='Via '+name;
+      const count=active.patterns.filter(k=>variantName(k,active,stopName,placeKey)===name).length;
+      const opt=node('option','',label+(count>1?' · '+q.stops.length+' halte ('+(i+1)+')':''));opt.value=i;variant.append(opt);
+    });
+    variant.value=active.patterns.indexOf(p);variant.onchange=()=>set(active.patterns[+variant.value]);controls.append(variant);
+  }
+  body.append(controls);
+  const seq=node('ol','sequence route-timeline');seq.setAttribute('aria-label','Urutan halte');
+  for(const [i,stopId] of p.stops.entries()){
+    const st=state.stops.get(stopId);if(!st)continue;
+    const li=node('li','timeline-stop'),b=button('',()=>pick({type:'geoStop',id:stopId},true),'timeline-name');
+    const n=node('span','stop-number',String(i+1)+'.');n.setAttribute('aria-hidden','true');
+    b.append(n,node('span','',st.name));
+    if(stopId===state.geoStop)b.setAttribute('aria-current','location');
+    li.append(b);
+    const place=state.places.byStop.get(stopId),reachable=place?.stops||[stopId];
+    const ids=[...new Set([...st.routes,...(place?.routes||[])])].filter(k=>k!==id);
+    if(ids.length){
+      const chips=node('div','timeline-chips');chips.setAttribute('aria-label','Rute di '+st.name);
+      for(const rid of ids.slice(0,8)){
+        const direct=st.routes.includes(rid),b=mobileChip(rid,direct?[stopId]:reachable);
+        b.classList.toggle('is-transfer',!direct);b.title+=(direct?' · Titik yang sama':' · Titik lain di halte ini');chips.append(b);
+      }
+      if(ids.length>8)chips.append(button('+'+(ids.length-8),()=>pick({type:'geoStop',id:stopId},true),'route-chip'));
+      li.append(chips);
+    }
+    seq.append(li);
+  }
+  body.append(seq);body.scrollTop=scroll;
 }
 function renderRouteDetail(id,el,names,body,scroll){
   const r=state.routes.get(id),ps=state.patterns.get(id)||[];
@@ -730,6 +881,7 @@ const fieldView=()=>state.fallback?drawFallback:geo;
 const geographic=async()=>{if(state.mode!=='geo'||!state.fallback&&!geo?.map)await showMode('geo');field?.overlay();};
 field=fieldTools({
   feed:()=>state.feed,route:id=>state.routes.get(id),selectedRoute:()=>state.focus?{...state.routes.get(state.focus),pattern:state.routePattern?.key}:null,
+  mobile:()=>mobile,routeVisible:id=>!state.hidden.has(id),toggleRoute:id=>{if(!state.hidden.delete(id))state.hidden.add(id);handleVisibility();},
   dark:()=>state.dark,setTheme:theme,mode:()=>state.mode,about:()=>$('about').showModal(),
   closeMapPanels:()=>{togglePanel(false);pick(null);},status:(t,e)=>phase(t,e?'error':'ready'),
   geographic,center:(xy,zoom)=>{const v=fieldView(),cur=v?.getView();if(cur)v.setView({center:xy,metersPerPixel:zoom?Math.min(cur.metersPerPixel,metersPerPixel(xy[1],16)):cur.metersPerPixel});field?.overlay();},
@@ -752,6 +904,36 @@ drawFallback.events.tap=(x,y)=>{
   const {cam,layout}=drawFallback;if(!cam||!layout?.reference)return false;
   return field.tap(geographicPoint([(x-cam.x)/cam.k,(y-cam.y)/cam.k],layout.reference));
 };
+function applyMobile(){
+  document.body.classList.toggle('mobile-prebeta',mobile);
+  document.querySelector('.prebeta-top').hidden=!mobile;$('mobileHome').hidden=!mobile;
+  $('mobileSettings').setAttribute('aria-pressed',String($('settingsToggle').getAttribute('aria-pressed')==='true'));
+}
+sheet=installMobileSheet($('inspector'));
+applyMobile();
+$('mobileTopSearch').onclick=()=>{
+  if($('networkPanel').classList.contains('open')){togglePanel(false);return;}
+  field?.close();state.list='mixed';
+  $('search').placeholder='Cari rute atau halte';$('search').setAttribute('aria-label','Cari rute atau halte');
+  for(const b of document.querySelectorAll('[data-list]'))b.setAttribute('aria-pressed','false');
+  togglePanel(true);renderList();$('search').focus({preventScroll:true});
+};
+$('mobileSettings').onclick=()=>{togglePanel(false);$('settingsToggle').click();};
+$('mobileHome').onclick=()=>{field?.close();pick(null);togglePanel(false);};
+new MutationObserver(()=>$('mobileSettings').setAttribute('aria-pressed',$('settingsToggle').getAttribute('aria-pressed')||'false'))
+  .observe($('settingsToggle'),{attributes:true,attributeFilter:['aria-pressed']});
+phone.addEventListener('change',e=>{
+  mobile=e.matches;applyMobile();togglePanel(false);lastSelection=null;
+  if(!mobile){
+    if(state.list==='mixed')$('routesTab').click();
+    if(state.feed&&!state.layout&&!state.busy)buildSchematic('relayout',null);
+  }
+  void showMode(mobile?'geo':'diagram');renderInspector();geo?.options(geoOptions());
+});
+if(mobile){
+  document.title='Arteri · Pre-Beta';
+  void showMode('geo');
+}
 theme(state.dark);diagramControls();resultState();
 void (async()=>{
   const saved=await restoreLocal('layers').catch(()=>null);

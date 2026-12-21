@@ -48,7 +48,7 @@ const fixes=p=>({
 });
 
 export function fieldTools(api){
-  let lensStop=null,sheetLevel=1,tool='map',folded=false,fix=null,gpsError='',watch=null,centerNext=false,follow=false,tracked=false,tracking=null,lock=null;
+  let rideHint=null,lensStop=null,sheetLevel=1,tool='map',folded=false,fix=null,gpsError='',watch=null,centerNext=false,follow=false,tracked=false,tracking=null,lock=null;
   let matcher=null,model=null,matchTimer=0,drawQueued=false,stream=null,lensEpoch=0,heading=null,lensCamera='',lensTimer=0,lastRenderKey='';
   let drafts=[],draft=null,loaded=false,storageError='',saveTimer=0,write=Promise.resolve(),rec=null,edit=null,wake=null,msgTimer=0;
   const purposes=new Set(),geo=navigator.geolocation,phone=matchMedia('(max-width: 680px)');
@@ -66,7 +66,7 @@ export function fieldTools(api){
   function status(text,error=false){if(tool!=='map')info(text,error);else api.status?.(text,error);}
   function toolState(){
     for(const b of $('fieldDock').querySelectorAll('button')){
-      if(b.dataset.field===tool)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+      if(b.dataset.field===tool||api.mobile?.()&&tool==='map'&&b.id==='mobileHome')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
       b.classList.toggle('is-active',b.dataset.field==='ride'&&tracked||b.dataset.field==='record'&&!!rec||b.dataset.field==='lens'&&!!stream);
     }
   }
@@ -84,6 +84,7 @@ export function fieldTools(api){
   function open(which){
     if(!title[which])which='map';
     if(which!=='record')edit=null;
+    if(which==='ride')rideHint=api.mobile?.()?api.selectedRoute():null;
     if(which!=='lens'){closeLens();setPurpose('lens',false);}
     tool=which;toolState();info('');
     $('settingsToggle').setAttribute('aria-pressed',String(which==='layers'));
@@ -172,13 +173,21 @@ export function fieldTools(api){
       if(lastRenderKey!==k){lastRenderKey=k;render();}
     }
   }
+  function eyeFor(id){
+    if(!api.mobile?.()||!id)return [];
+    const shown=api.routeVisible(id);
+    const action=btn('',()=>{api.toggleRoute(id);render();},{icon:shown?'eye':'hide',pressed:shown});
+    action.setAttribute('aria-label',(shown?'Hide ':'Show ')+(api.route(id)?.code||'route')+' on map');
+    action.title=action.getAttribute('aria-label');
+    return [action];
+  }
   function rideView(){
     const out=[];
     if(!tracked){
       const b=card('ride','Which bus am I on?','Match your movement to the loaded GTFS routes and follow each stop in order.');
       b.append(row(btn('Start tracking',()=>startRide(),{primary:true,icon:'locate',css:'wide',disabled:!api.feed()})));out.push(b);
-      const selected=api.selectedRoute();
-      if(selected)out.push(row(btn('Track '+selected.code,()=>startRide({route:selected.id,pattern:selected.pattern}),{icon:'ride'})));
+      const selected=rideHint||api.selectedRoute();
+      if(selected)out.push(row(btn('Track '+selected.code,()=>startRide({route:selected.id,pattern:selected.pattern}),{icon:'ride'}),...eyeFor(selected.id)));
       out.push(el('small','','Uses your phone’s GPS. Live bus positions and arrival times are not part of GTFS Schedule.'));
       return out;
     }
@@ -201,7 +210,7 @@ export function fieldTools(api){
         const item=line(s.name,label,String(i+1));
         if(i===m.next)item.firstElementChild.dataset.next='true';list.append(item);
       });
-      sequence.append(list);h.append(sequence);b.append(h);out.push(b);
+      sequence.append(list);h.append(sequence);b.append(h,...eyeFor(m.route));out.push(b);
     }else if(tracking){
       const {status:s,candidates}=tracking;
       const copy=s==='inaccurate'?['GPS signal is too broad','Wait for better accuracy to match a route.']:
@@ -213,7 +222,7 @@ export function fieldTools(api){
       for(const c of candidates){
         const r=api.route(c.route);
         list.append(line(c.head||r?.name||'Route',r?.sourceLabel||r?.name,r?.code,
-          btn('Use',()=>{lock={route:c.route,pattern:lock?.route?c.pattern:null};lastRenderKey='';updateRide();render();},{css:'field-action'})));
+          btn('Use',()=>{lock={route:c.route,pattern:lock?.route?c.pattern:null};lastRenderKey='';updateRide();render();},{css:'field-action'}),...eyeFor(c.route)));
       }
       if(candidates.length)out.push(list);
     }else out.push(card('ride','Looking for your route','The next few GPS readings help distinguish routes sharing the same street.'));
@@ -651,6 +660,7 @@ export function fieldTools(api){
     if(folded&&edit){edit=null;tip();render();overlay();}
     setLevel(folded?1:0);
   };
+  if(api.mobile?.())toolState();
   $('fieldLocate').onclick=locate;
   $('captureMark').onclick=markHere;$('captureFinish').onclick=finishRecord;
   $('lensClose').onclick=()=>{closeLens();setPurpose('lens',false);render();};
