@@ -1,4 +1,5 @@
 import {routeColor} from './feed.mjs';
+import {alignedDisplayLine} from './road-alignment.mjs';
 import {metersPerPixel,mercatorCamera,onScreen} from './viewport.mjs';
 import {contextInk,contextOpacity} from './diagram.mjs';
 const STYLES=['https://tiles.openfreemap.org/styles/positron','https://tiles.openfreemap.org/styles/dark'];
@@ -27,7 +28,8 @@ export class GeographicView {
       this.labels=document.createElement('canvas');this.labels.className='geo-labels';this.labels.setAttribute('aria-hidden','true');
       this.map.getCanvasContainer().append(this.labels);
       this.map.on('render',()=>this.drawLabels());
-      this.map.addControl(new ml.AttributionControl({compact:this.events.compactAttribution?true:false}),'bottom-right');
+      this.map.addControl(new ml.AttributionControl(this.events.compactAttribution?{compact:true,
+        customAttribution:'<a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}:{compact:false}),'bottom-right');
       this.map.on('style.load',()=>{this.layers();if(this.needsFit)this.fit();});
       this.map.on('click',e=>{if(!this.events.tap?.([e.lngLat.wrap().lng,e.lngLat.lat]))this.pick(e.point);});
       this.map.on('mousemove',e=>{if(!this.map.getLayer('arteri-stops'))return;const h=this.map.queryRenderedFeatures(e.point,{layers:[...this.layersForStops(),'arteri-routes']});this.map.getCanvas().style.cursor=h.length?'pointer':'grab';});
@@ -70,6 +72,19 @@ export class GeographicView {
     for(const p of this.feed.stops)add(p.xy);
     if(!Number.isFinite(a))for(const s of this.feed.geometry)for(const p of s.coords)add(p);
     this.bounds=[a,b,c,d];this.layers();
+    // Only the phone's geographic scene uses reviewed street-aligned display
+    // geometry; stop markers, feed data, exports and tracking remain raw GTFS.
+    if(this.places){
+      const original=this.shapes,code=new Map(this.feed.routes.map(r=>[r.id,r.code]));
+      Promise.all(this.feed.geometry.map(g=>alignedDisplayLine(g,code.get(g.route)))).then(lines=>{
+        if(this.shapes!==original||!this.places||!lines.some(Boolean))return;
+        for(const [i,coords] of lines.entries())if(coords){
+          original.features[i].geometry.coordinates=coords;
+          original.features[i].properties.roadAligned=true;
+        }
+        this.map?.getSource('arteri-shapes')?.setData(original);
+      }).catch(()=>{}); // A missing or unverified catalog leaves the raw line intact.
+    }
   }
   layers(){
     const m=this.map;if(!m||!this.shapes||!m.getStyle())return;

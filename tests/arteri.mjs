@@ -61,3 +61,21 @@ for(const p of files.length?files:['dist/demo.zip']){
   assert.deepEqual(groups[0].patterns,[loop,outward]);
   assert.deepEqual(groups[1].patterns,[returnTrip]);
 }
+
+// Street alignment is display-only, verified against the complete source line.
+{
+  const {createHash}=await import('node:crypto');
+  const {shapeIdentity,alignedDisplayLine}=await import('../dist/road-alignment.mjs');
+  const raw=[[106.1,-6.3],[106.1001,-6.3],[106.1002,-6.3],[106.1003,-6.3]];
+  const coords=[[106.1001,-6.30001],[106.10015,-6.3],[106.1002,-6.30001]];
+  const rule={routeCode:'X',pointCount:raw.length,shapeDigest:createHash('sha256').update(shapeIdentity(raw)).digest('hex'),
+    start:1,end:3,coordinates:coords};
+  const feedGeometry={source:true,coords:structuredClone(raw)};
+  assert.deepEqual(await alignedDisplayLine(feedGeometry,'X',[rule]),[raw[0],...coords,raw[3]]);
+  assert.deepEqual(feedGeometry.coords,raw);
+  assert.equal(await alignedDisplayLine(feedGeometry,'Y',[rule]),null);
+  assert.equal(await alignedDisplayLine({...feedGeometry,source:false},'X',[rule]),null);
+  const changed=structuredClone(feedGeometry);changed.coords[0][0]+=.000001;
+  assert.equal(await alignedDisplayLine(changed,'X',[rule]),null);
+  assert.equal(await alignedDisplayLine(feedGeometry,'X',[{...rule,coordinates:[[0,0],[1,1]]}]),null);
+}
