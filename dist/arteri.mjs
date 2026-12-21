@@ -105,7 +105,7 @@ function phase(text,kind='',percent=null){
   $('phaseText').textContent=text;$('runStatus').dataset.state=kind;
   $('activity').hidden=percent===null;
   $('mobileStatus').textContent=text;
-  $('mobileStatus').hidden=kind!=='error'&&percent==null;
+  $('mobileStatus').hidden=!mobile||(kind!=='error'&&percent==null);
   if(percent!==null)$('progress').value=percent;
 }
 function resultState(){
@@ -904,12 +904,15 @@ drawFallback.events.tap=(x,y)=>{
   const {cam,layout}=drawFallback;if(!cam||!layout?.reference)return false;
   return field.tap(geographicPoint([(x-cam.x)/cam.k,(y-cam.y)/cam.k],layout.reference));
 };
+const alphaPageTitle=document.title;
 function applyMobile(){
   document.body.classList.toggle('mobile-prebeta',mobile);
+  document.title=mobile?'Arteri · Pre-Beta':alphaPageTitle;
+  if(mobile&&!sheet)sheet=installMobileSheet($('inspector'));
+  if(!mobile){sheet?.destroy?.();sheet=null;$('mobileStatus').hidden=true;}
   document.querySelector('.prebeta-top').hidden=!mobile;$('mobileHome').hidden=!mobile;
   $('mobileSettings').setAttribute('aria-pressed',String($('settingsToggle').getAttribute('aria-pressed')==='true'));
 }
-sheet=installMobileSheet($('inspector'));
 applyMobile();
 $('mobileTopSearch').onclick=()=>{
   if($('networkPanel').classList.contains('open')){togglePanel(false);return;}
@@ -930,10 +933,7 @@ phone.addEventListener('change',e=>{
   }
   void showMode(mobile?'geo':'diagram');renderInspector();geo?.options(geoOptions());
 });
-if(mobile){
-  document.title='Arteri · Pre-Beta';
-  void showMode('geo');
-}
+if(mobile)void showMode('geo');
 theme(state.dark);diagramControls();resultState();
 void (async()=>{
   const saved=await restoreLocal('layers').catch(()=>null);
