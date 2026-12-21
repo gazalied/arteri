@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {unzipTables,makeNetwork} from '../dist/feed.mjs';
-import {stationIndex,patternGroups,serviceAt} from '../dist/mobile-network.mjs';
+import {stationIndex,patternGroups,mobileDirections,serviceAt} from '../dist/mobile-network.mjs';
 import {compileLayout} from './reference/legacy-layout.mjs';
 const require=createRequire(import.meta.url),zip=require('../dist/loom/vendor/fflate.js');
 const files=process.argv.slice(2);
@@ -50,4 +50,14 @@ for(const p of files.length?files:['dist/demo.zip']){
   assert.equal(patternGroups(patterns,x=>x,x=>byStop.get(x)?.id||x).length,3);
   assert.deepEqual(serviceAt(patterns.slice(0,2),['a']).map(x=>x.board),[true,false]);
   assert.deepEqual(serviceAt(patterns.slice(0,1),['d']).map(x=>x.board),[false]);
+}
+
+{
+  const outward={directions:['0'],stops:['Cililitan','Cawang','Grogol']};
+  const loop={directions:['0'],stops:['Cililitan','Kota Bambu','Cililitan']};
+  const returnTrip={directions:['1'],stops:['Grogol','Cawang','Cililitan']};
+  const groups=mobileDirections([loop,returnTrip,outward],x=>x);
+  assert.deepEqual(groups.map(g=>g.title),['Ke Grogol','Ke Cililitan']);
+  assert.deepEqual(groups[0].patterns,[loop,outward]);
+  assert.deepEqual(groups[1].patterns,[returnTrip]);
 }

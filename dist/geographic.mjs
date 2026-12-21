@@ -117,11 +117,11 @@ export class GeographicView {
     m.setFilter('arteri-casing',and(filter,emphasis));
     m.setFilter('arteri-routes',and(filter,emphasis?['!',emphasis]:null));
     m.setFilter('arteri-focus',emphasis?and(filter,emphasis):inList('rid',[]));
-    m.setPaintProperty('arteri-routes','line-color',attention?gray:color);
+    m.setPaintProperty('arteri-routes','line-color',attention&&!o.keepRouteColors?gray:color);
     m.setPaintProperty('arteri-focus','line-color',color);
     m.setPaintProperty('arteri-casing','line-color',o.dark?'#16202d':'#f9faff');
-    m.setPaintProperty('arteri-routes','line-opacity',attention?contextOpacity.line:.88);
-    m.setPaintProperty('arteri-routes','line-width',attention?2:routeWidth);
+    m.setPaintProperty('arteri-routes','line-opacity',attention?(o.keepRouteColors?.68:contextOpacity.line):.88);
+    m.setPaintProperty('arteri-routes','line-width',attention&&!o.keepRouteColors?2:routeWidth);
     m.setPaintProperty('arteri-casing','line-opacity',.86);
     const visibleStops=o.hidden.size
       ?(this.places?[...this.places.places.values()].filter(p=>[...p.routes].some(r=>!o.hidden.has(r))).map(p=>p.stops[0])

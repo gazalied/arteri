@@ -58,3 +58,39 @@ export function serviceAt(patterns,stopIds){
   }
   return options;
 }
+
+// Group official GTFS directions first; loops/short turns with the same
+// direction are pattern choices, not an invented third direction.
+export function mobileDirections(patterns,name,station=id=>id){
+  const groups=new Map(),unassigned=[];
+  const add=(key,p,direction)=>{
+    let g=groups.get(key);
+    if(!g)groups.set(key,g={key,direction,patterns:[]});
+    g.patterns.push(p);
+  };
+  for(const p of patterns){
+    const dirs=p.directions||[];
+    if(dirs.length===1&&['0','1'].includes(dirs[0]))add('direction:'+dirs[0],p,dirs[0]);
+    else unassigned.push(p);
+  }
+  for(const p of unassigned){
+    const from=station(p.stops[0]),to=station(p.stops.at(-1));
+    const known=[...groups.values()].filter(g=>g.direction!==null&&g.patterns.some(q=>
+      station(q.stops[0])===from&&station(q.stops.at(-1))===to));
+    if(known.length===1){known[0].patterns.push(p);continue;}
+    add(JSON.stringify(['terminus',from===to?'loop':'end',to]),p,null);
+  }
+  const rows=[...groups.values()].sort((a,b)=>(a.direction??'2').localeCompare(b.direction??'2'));
+  for(const g of rows){
+    const notLoop=p=>station(p.stops[0])!==station(p.stops.at(-1));
+    // Prefer the common through pattern to a short-run or a turnback.
+    const candidates=g.patterns.filter(notLoop);
+    const rep=[...(candidates.length?candidates:g.patterns)].sort((a,b)=>
+      (b.trips||0)-(a.trips||0)||b.stops.length-a.stops.length)[0];
+    g.title=(notLoop(rep)?'Ke ':'Memutar dari ')+(name(rep.stops.at(-1))||rep.head||'tujuan');
+  }
+  const titles=new Map();
+  for(const g of rows)titles.set(g.title,(titles.get(g.title)||0)+1);
+  for(const [i,g] of rows.entries())if(titles.get(g.title)>1)g.title+=' · '+(i+1);
+  return rows;
+}

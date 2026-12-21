@@ -7,7 +7,7 @@ import {GeographicView} from './geographic.mjs';
 import {patternSegments,stopService,stopServiceSegments} from './pattern-paths.mjs';
 import {nearbyStopIndex} from './nearby.mjs';
 
-import {stationIndex,patternGroups,variantName,serviceAt} from './mobile-network.mjs';
+import {stationIndex,mobileDirections,variantName,serviceAt} from './mobile-network.mjs';
 import {installMobileSheet} from './mobile-sheet.mjs';
 
 const phone=matchMedia('(max-width: 720px)');
@@ -60,7 +60,7 @@ function geoOptions(){
   return {hidden:state.hidden,attention:selection&&{routes:selection.routes,stops:selection.stops},
     shapeKeys:state.routePattern?.shapeKeys,pattern:state.routePattern?.key,
     stopScope:selection?.patterns?{shapeKeys:selection.shapeKeys,patternKeys:selection.patternKeys}:null,
-    geoStop:state.geoStop,dark:state.dark,labels:state.labels,places:mobile?state.places:null,stopGroup:mobile&&state.selection?.group?state.selection.group:null};
+    geoStop:state.geoStop,dark:state.dark,labels:state.labels,keepRouteColors:mobile,places:mobile?state.places:null,stopGroup:mobile&&state.selection?.group?state.selection.group:null};
 }
 function updateBadge(){
   const d=state.sceneDetail,b=$('viewBadge'),geo=state.mode==='geo';
@@ -516,16 +516,16 @@ function renderInspector(){
   if(!s){delete el.dataset.route;el.replaceChildren();return;}
   el.dataset.route=route?s.id:'';
   const head=node('div','inspect-top'),names=node('div','inspect-names'),close=button('',()=>pick(null),'icon-btn close-inspect');
-  close.append(icon('close'));close.setAttribute('aria-label',mobile?'Tutup':'Close selection');
+  close.append(icon('close'));if(mobile)close.classList.add('prebeta-sheet-action');close.setAttribute('aria-label',mobile?'Tutup':'Close selection');
   if(mobile&&lastSelection){
-    const back=button('‹',()=>{
+    const back=button('',()=>{
       const old=lastSelection;
       state.selection=old.selection;state.focus=old.selection.type==='route'?old.selection.id:null;
       state.routePattern=old.pattern;state.geoStop=old.stop;lastSelection=old.previous;
       if(old.view){if(state.fallback)drawFallback.setView(old.view);else geo?.setView(old.view);}
       mapOptions();renderList();renderInspector();
-    },'icon-btn prebeta-back');
-    back.setAttribute('aria-label','Kembali');head.append(back);
+    },'icon-btn prebeta-back prebeta-sheet-action');
+    back.append(icon('back'));back.setAttribute('aria-label','Kembali');head.append(back);
   }
   head.append(names,close);
   const body=node('div','inspect-body');el.replaceChildren(head,body);
@@ -667,30 +667,58 @@ function renderMobileRoute(id,el,names,body,scroll){
   const h=node('h2','route-title'),badge=node('span','route-id-badge',route.code);
   h.append(badge,document.createTextNode(' '+route.name));names.append(h);
   if(!ps.length){body.append(node('p','route-empty','Rute ini belum punya daftar halte.'));return;}
-  const groups=patternGroups(ps,stopName,placeKey),p=state.routePattern||ps[0],active=groups.find(g=>g.patterns.includes(p))||groups[0];
-  const set=(pattern)=>{
+  const groups=mobileDirections(ps,stopName,placeKey),
+    p=state.routePattern||ps[0],active=groups.find(g=>g.patterns.includes(p))||groups[0];
+  const set=(pattern,focus)=>{
     if(!pattern||pattern===state.routePattern)return;
     state.routePattern=pattern;
     if(!pattern.stops.includes(state.geoStop))state.geoStop=null;
     mapOptions();renderInspector();
     const panel=el.querySelector('.inspect-body');if(panel)panel.scrollTop=0;
+    el.querySelector(focus)?.focus({preventScroll:true});
   };
-  const controls=node('div','route-controls prebeta-variant-controls');
-  const select=node('select','pattern-list prebeta-direction');select.setAttribute('aria-label','Arah');
-  for(const g of groups){const opt=node('option','',g.title);opt.value=g.key;select.append(opt);}
-  select.value=active.key;select.onchange=()=>{const g=groups.find(g=>g.key===select.value);if(g)set(defaultPattern(g.patterns));};
-  controls.append(select);
-  if(active.patterns.length>1||active.loop){
-    const variant=node('select','pattern-list prebeta-variant');variant.setAttribute('aria-label','Via');
+  const caption=node('div','prebeta-route-caption');
+  const origin=stopName(p.stops[0]);
+  if(origin)caption.append(node('span','prebeta-origin','dari '+origin));
+  const descriptions=active.patterns.map(q=>{
+    const head=String(q.head||''),end=stopName(q.stops.at(-1));
+    const loop=q.stops.length>2&&placeKey(q.stops[0])===placeKey(q.stops.at(-1));
+    const paired=loop&&head.match(/^(.+?) (?:dan|and) (.+)$/i);
+    const via=head.match(/\bvia\s+(.+)/i)?.[1]
+      ||(paired&&paired[2].localeCompare(end,'id',{sensitivity:'base'})===0?paired[1]:'')
+      ||variantName(q,active,stopName,placeKey);
+    return (loop?'Memutar via ':'via ')+via;
+  });
+  const chosen=Math.max(0,active.patterns.indexOf(p));
+  if(active.patterns.length>1){
+    const inline=node('label','prebeta-via');
+    const via=node('select','');via.setAttribute('aria-label','Via');
+    // The visible caption stays compact; use the platform-native picker.
     active.patterns.forEach((q,i)=>{
-      const name=variantName(q,active,stopName,placeKey),label='Via '+name;
-      const count=active.patterns.filter(k=>variantName(k,active,stopName,placeKey)===name).length;
-      const opt=node('option','',label+(count>1?' · '+q.stops.length+' halte ('+(i+1)+')':''));opt.value=i;variant.append(opt);
+      const label=descriptions[i],duplicate=descriptions.filter(x=>x===label).length>1;
+      const choice=node('option','',label+(duplicate?' · '+q.stops.length+' halte ('+(i+1)+')':''));
+      choice.value=String(i);via.append(choice);
     });
-    variant.value=active.patterns.indexOf(p);variant.onchange=()=>set(active.patterns[+variant.value]);controls.append(variant);
+    via.value=String(chosen);via.onchange=()=>set(active.patterns[+via.value],'.prebeta-via select');
+    inline.append(node('span','prebeta-via-label',descriptions[chosen]),node('i','prebeta-via-triangle'),via);
+    caption.append(inline);
+  }else if(p.stops.length>2&&placeKey(p.stops[0])===placeKey(p.stops.at(-1))){
+    caption.append(node('span','prebeta-via-text',descriptions[chosen]));
   }
-  body.append(controls);
+  names.append(caption);
+  if(groups.length>1){
+    const dir=node('div','prebeta-direction-row');dir.setAttribute('role','group');dir.setAttribute('aria-label','Arah perjalanan');
+    for(const g of groups){
+      const tab=button(g.title,()=>{
+        const preserving=state.geoStop?serviceAt(g.patterns,[state.geoStop]).filter(c=>c.board).map(c=>c.pattern):[];
+        set(defaultPattern(preserving.length?preserving:g.patterns),'.prebeta-direction-row button[aria-pressed="true"]');
+      },'prebeta-direction-tab');
+      tab.setAttribute('aria-pressed',String(g===active));dir.append(tab);
+    }
+    body.append(dir);
+  }
   const seq=node('ol','sequence route-timeline');seq.setAttribute('aria-label','Urutan halte');
+  const patternsFor=state.patterns;
   for(const [i,stopId] of p.stops.entries()){
     const st=state.stops.get(stopId);if(!st)continue;
     const li=node('li','timeline-stop'),b=button('',()=>pick({type:'geoStop',id:stopId},true),'timeline-name');
@@ -700,15 +728,24 @@ function renderMobileRoute(id,el,names,body,scroll){
     li.append(b);
     const place=state.places.byStop.get(stopId),reachable=place?.stops||[stopId];
     const ids=[...new Set([...st.routes,...(place?.routes||[])])].filter(k=>k!==id);
-    if(ids.length){
-      const chips=node('div','timeline-chips');chips.setAttribute('aria-label','Rute di '+st.name);
-      for(const rid of ids.slice(0,8)){
-        const direct=st.routes.includes(rid),b=mobileChip(rid,direct?[stopId]:reachable);
-        b.classList.toggle('is-transfer',!direct);b.title+=(direct?' · Titik yang sama':' · Titik lain di halte ini');chips.append(b);
-      }
-      if(ids.length>8)chips.append(button('+'+(ids.length-8),()=>pick({type:'geoStop',id:stopId},true),'route-chip'));
-      li.append(chips);
+    const connected=ids.map(rid=>{
+      const calls=serviceAt(patternsFor.get(rid)||[],reachable);
+      const exact=calls.some(c=>c.id===stopId&&c.board),board=exact||calls.some(c=>c.board);
+      return {rid,exact,board};
+    }).sort((a,b)=>Number(b.exact)-Number(a.exact)||Number(b.board)-Number(a.board));
+    const chips=node('div','timeline-chips');chips.setAttribute('aria-label','Rute di '+st.name);
+    const current=node('span','route-chip is-current prebeta-current-chip',route.code);
+    current.style.setProperty('--route',colors(id));current.setAttribute('aria-label',route.code+' · Rute dipilih');chips.append(current);
+    for(const {rid,exact,board} of connected.slice(0,8)){
+      const b=mobileChip(rid,exact?[stopId]:reachable),r=state.routes.get(rid);
+      const sense=exact?'Naik di titik ini':board?'Naik di titik lain dalam halte ini':'Turun saja';
+      b.classList.add('prebeta-connection',exact?'at-platform':board?'at-other-platform':'drop-only');
+      b.setAttribute('aria-label',r.code+' · '+sense);b.title=r.name+' · '+sense;
+      if(!board)b.onclick=()=>pick({type:'geoStop',id:stopId},true);
+      chips.append(b);
     }
+    if(ids.length>8)chips.append(button('+'+(ids.length-8),()=>pick({type:'geoStop',id:stopId},true),'route-chip'));
+    li.append(chips);
     seq.append(li);
   }
   body.append(seq);body.scrollTop=scroll;
