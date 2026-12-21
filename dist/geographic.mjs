@@ -9,6 +9,7 @@ const background=dark=>({version:8,sources:{},layers:[{id:'background',type:'bac
 const inList=(key,ids)=>['in',['get',key],['literal',ids]];
 const and=(a,b)=>a&&b?['all',a,b]:a??b;
 const patternFilter=o=>o?.stopScope?['any',inList('key',o.stopScope.shapeKeys),inList('pattern',o.stopScope.patternKeys)]:
+  o?.strictFocus&&o.pattern?['any',inList('key',o.shapeKeys??[]),['==',['get','pattern'],o.pattern]]:
   o?.shapeKeys?.length?inList('key',o.shapeKeys):
   o?.pattern?['any',['==',['get','pattern'],o.pattern],['==',['get','pattern'],'']]:null;
 export function servesScope(feature,scope){
@@ -32,7 +33,7 @@ export class GeographicView {
         customAttribution:'<a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}:{compact:false}),'bottom-right');
       this.map.on('style.load',()=>{this.layers();if(this.needsFit)this.fit();});
       this.map.on('click',e=>{if(!this.events.tap?.([e.lngLat.wrap().lng,e.lngLat.lat]))this.pick(e.point);});
-      this.map.on('mousemove',e=>{if(!this.map.getLayer('arteri-stops'))return;const h=this.map.queryRenderedFeatures(e.point,{layers:[...this.layersForStops(),'arteri-routes']});this.map.getCanvas().style.cursor=h.length?'pointer':'grab';});
+      this.map.on('mousemove',e=>{if(!this.map.getLayer('arteri-stops'))return;const h=this.map.queryRenderedFeatures(e.point,{layers:[...this.layersForStops(),'arteri-routes','arteri-focus']});this.map.getCanvas().style.cursor=h.length?'pointer':'grab';});
       this.map.on('move',()=>this.events.move?.(this.map.getBearing()));
       this.map.on('zoom',()=>this.events.zoom?.(this.map.getZoom()));
       this.useBasemap();
@@ -75,8 +76,8 @@ export class GeographicView {
     // Only the phone's geographic scene uses reviewed street-aligned display
     // geometry; stop markers, feed data, exports and tracking remain raw GTFS.
     if(this.places){
-      const original=this.shapes,code=new Map(this.feed.routes.map(r=>[r.id,r.code]));
-      Promise.all(this.feed.geometry.map(g=>alignedDisplayLine(g,code.get(g.route)))).then(lines=>{
+      const original=this.shapes,routes=new Map(this.feed.routes.map(r=>[r.id,r]));
+      Promise.all(this.feed.geometry.map(g=>{const r=routes.get(g.route);return alignedDisplayLine(g,r?.code,undefined,r?.type);})).then(lines=>{
         if(this.shapes!==original||!this.places||!lines.some(Boolean))return;
         for(const [i,coords] of lines.entries())if(coords){
           original.features[i].geometry.coordinates=coords;
@@ -130,7 +131,7 @@ export class GeographicView {
     const {attention}=o,color=['get',o.dark?'night':'color'],gray=contextInk(o.dark);
     const emphasis=attention?and(inList('rid',attention.routes),patternFilter(o)):null;
     m.setFilter('arteri-casing',and(filter,emphasis));
-    m.setFilter('arteri-routes',and(filter,emphasis?['!',emphasis]:null));
+    m.setFilter('arteri-routes',and(filter,emphasis?(o.strictFocus?inList('rid',[]):['!',emphasis]):null));
     m.setFilter('arteri-focus',emphasis?and(filter,emphasis):inList('rid',[]));
     m.setPaintProperty('arteri-routes','line-color',attention&&!o.keepRouteColors?gray:color);
     m.setPaintProperty('arteri-focus','line-color',color);
@@ -141,9 +142,9 @@ export class GeographicView {
     const visibleStops=o.hidden.size
       ?(this.places?[...this.places.places.values()].filter(p=>[...p.routes].some(r=>!o.hidden.has(r))).map(p=>p.stops[0])
       :this.feed.stops.filter(s=>s.routes.some(r=>!o.hidden.has(r))).map(s=>s.id)):null;
-    const stopFilter=visibleStops?inList('sid',visibleStops):null;
     const activeIds=attention?.stops.map(id=>this.places?.byStop.get(id)?.stops[0]||id);
     const activeStops=activeIds?inList('sid',activeIds):null;
+    const stopFilter=and(visibleStops?inList('sid',visibleStops):null,o.strictFocus?activeStops:null);
     const isStation=['==',['get','station'],true];
     m.setFilter('arteri-stops',this.places?and(stopFilter,['!',isStation]):stopFilter);
     if(m.getLayer('arteri-stations')){
@@ -192,10 +193,10 @@ export class GeographicView {
     const m=this.map;if(!m?.getLayer('arteri-stops'))return;
     const box=[[point.x-6,point.y-6],[point.x+6,point.y+6]];
     const marks=m.queryRenderedFeatures(box,{layers:this.layersForStops(true)});
-    if(marks.length){this.events.pick?.({type:'geoStop',id:marks[0].properties.sid});return;}
+    if(marks.length){this.events.pick?.({type:'geoStop',id:marks[0].properties.sid,...(this.opt?.strictFocus&&marks[0].layer?.id==='arteri-boarding'?{boarding:true}:{})});return;}
     const fs=m.queryRenderedFeatures(box,{layers:['arteri-focus','arteri-routes']});
     const ids=[...new Set(fs.map(x=>x.properties.rid))];
-    this.events.pick?.(ids.length?{type:'bundle',ids,road:true}:null);
+    this.events.pick?.(this.opt?.strictFocus&&ids.length===1?{type:'route',id:ids[0]}:ids.length?{type:'bundle',ids,road:true}:null);
   }
   resize(fit=true){this.map?.resize();if(fit&&this.needsFit)this.fit();}
   toScreen(xy){

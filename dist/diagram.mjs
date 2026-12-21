@@ -97,6 +97,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
     const allowed=focus?inPattern(c,segment,opt):servesSelection(c,segment,opt);
     const inFocus=id=>allowed&&emphasis.has(id)&&(!opt.stopSegments||opt.stopSegments.get(segment)?.has(id));
     const p=c.points.map(xform),front=active.find(inFocus),dim=attention&&!front;
+    if(opt.strictFocus&&dim)continue;
     const stroke=overview?(mode==='detailed'?1.2:1.7):district?2.25:3.15,isEstimate=c.estimate===true;
     const side=tracks?.rows.get(segment);
     const center=side?plan.rows[segment].groups.map(ids=>ids.filter(id=>side.main.includes(id))).
@@ -105,7 +106,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
       (plan?plan.rows[segment].groups:[c.routes]).map(ids=>[ids,null]);
     const shapes=[];
     for(const [ids,signed] of strokes){
-      const members=ids.filter(visible);if(!members.length)continue;
+      const members=ids.filter(id=>visible(id)&&(!opt.strictFocus||!attention||inFocus(id)));if(!members.length)continue;
       members.forEach(id=>seenRoutes.add(id));
       const direction=opt.patternSegments?.get(segment);
       const lit=members.find(r=>inFocus(r)&&(!signed||!direction||signed===direction)),muted=attention&&!lit;
@@ -193,6 +194,7 @@ export function inkScene(layout,opt,w,h,cam,measure){
       const r=mark.routes.filter(visible);
       const focused=attention&&(!brightStops||brightStops.has(n.id))&&(!focus||r.includes(focus));
       const dim=attention&&!focused&&!isSelected;
+      if(opt.strictFocus&&dim)continue;
       if(!r.length&&!isSelected)continue;
       const p=xform(mark.pos);if(p[0]<-8||p[1]<-8||p[0]>w+8||p[1]>h+8)continue;
       const hub=n.verified||n.inferred||n.stopIds.length>1||r.length>=3;

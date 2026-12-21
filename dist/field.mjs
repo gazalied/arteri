@@ -1,3 +1,4 @@
+import {installMobileSheet} from './mobile-sheet.mjs';
 import {RideMatcher,ground,bearing,angleDiff,validXY,pathMeasure} from './ride-geometry.mjs';
 import {restoreLocal,saveLocal,makeDraft,recordFix,addDraftStop,cleanTrace,placeDraftStops,draftTables,draftNetwork,isDraft} from './field-data.mjs';
 
@@ -74,6 +75,7 @@ export function fieldTools(api){
     sheetLevel=level;folded=level===0;
     const panel=$('fieldSheet'),grip=$('fieldGrip');
     panel.dataset.level=String(level);
+    if(api.mobile?.())panel.dataset.prebetaSnap=['peek','normal','expanded'][level];
     panel.classList.toggle('field-folded',folded);
     grip.setAttribute('aria-expanded',String(!folded));
   }
@@ -87,6 +89,7 @@ export function fieldTools(api){
     if(which==='ride')rideHint=api.mobile?.()?api.selectedRoute():null;
     if(which!=='lens'){closeLens();setPurpose('lens',false);}
     tool=which;toolState();info('');
+    $('fieldSheet').dataset.tool=which;
     $('settingsToggle').setAttribute('aria-pressed',String(which==='layers'));
     $('fieldSheet').hidden=tool==='map';$('fieldTapTip').hidden=!edit;
     if(which!=='layers')$('settingsActions').append($('exportMenu'));
@@ -99,7 +102,10 @@ export function fieldTools(api){
   function render(){
     if(tool==='map')return;
     const body=$('fieldBody'),y=body.scrollTop,items=tool==='ride'?rideView():tool==='record'?recordView():tool==='lens'?lensView():layerView();
-    body.replaceChildren(...items);body.scrollTop=y;
+    const open=new Set([...body.querySelectorAll('[data-settings-section][open]')].map(n=>n.dataset.settingsSection));
+    body.replaceChildren(...items);
+    for(const n of body.querySelectorAll('[data-settings-section]'))n.open=open.has(n.dataset.settingsSection);
+    body.scrollTop=y;
   }
   function setPurpose(type,on){
     if(on)purposes.add(type);else purposes.delete(type);
@@ -549,9 +555,10 @@ export function fieldTools(api){
     $('lensDetail').textContent=gpsError||(!heading&&stream?'A device with an absolute compass is needed for camera pins.':'Approximate GTFS positions'+(fresh()?' · GPS ±'+metres(fix.accuracy):''));
   }
   function layerView(){
-    const layers=api.layers(),out=[el('h3','','Map layers')];
-    const action=btn('Add GTFS ZIP',()=>$('fileInput').click(),{primary:true,icon:'upload',css:'wide',disabled:api.importing()});
-    out.push(row(action,btn('Open base feed',()=>$('baseInput').click(),{disabled:api.importing()})));
+    const layers=api.layers(),mobile=api.mobile?.(),out=[el('h3','','Map layers')];
+    const action=btn(mobile?'Tambah layer GTFS':'Add GTFS ZIP',()=>$('fileInput').click(),{primary:true,icon:'upload',css:'wide',disabled:api.importing()});
+    const base=btn(mobile?'Ganti feed utama':'Open base feed',()=>$('baseInput').click(),{disabled:api.importing()});
+    out.push(row(action,base));
     const list=el('div','field-list');
     for(const l of layers){
       const enabled=l.enabled!==false,active=layers.filter(q=>q.enabled!==false).length;
@@ -571,6 +578,34 @@ export function fieldTools(api){
       },{css:'field-action',disabled:enabled&&active===1}));
       list.append(line(l.label,l.feed.counts.routes+' routes · '+l.feed.counts.stops.toLocaleString('en-GB')+' stops',
         l.draftId?'Draft':l.id==='base'?'Base':'GTFS',...actions));
+    }
+    if(mobile){
+      const group=(key,label)=>{
+        const d=el('details','prebeta-settings-group'),sum=el('summary','',label);
+        d.dataset.settingsSection=key;d.append(sum);return d;
+      };
+      const appearance=el('div','prebeta-settings-toggles');
+      appearance.append(
+        btn('Nama halte',()=>{api.toggleLabels();render();},{icon:'pin',pressed:api.labels(),css:'prebeta-settings-toggle'}),
+        btn('Mode gelap',()=>{api.setTheme(!api.dark());render();},{icon:'moon',pressed:api.dark(),css:'prebeta-settings-toggle'})
+      );
+      const feed=group('feed','Kelola data GTFS'),advanced=group('advanced','Lainnya');
+      feed.append(row(action,base),list);
+      const live=layers.filter(l=>l.enabled!==false),first=live.find(l=>l.id==='base')||live[0];
+      const summary=el('div','prebeta-data-summary');
+      summary.append(el('strong','',first?.label||'Belum ada data'),el('small','',first
+        ?first.demo?'Jaringan contoh':live.length>1?live.length+' layer aktif':first.feed.counts.routes+' rute · '+first.feed.counts.stops.toLocaleString('id-ID')+' halte'
+        :'Buka ZIP untuk menampilkan rute.'));
+      const items=[appearance,summary];
+      if(!first||first.demo)items.push(row(btn('Buka GTFS',()=>$('baseInput').click(),{icon:'upload',primary:true,css:'wide',disabled:api.importing()})));
+      if(api.importing())items.push(el('div','field-meta','Membaca GTFS…'));
+      advanced.append(row(btn('Impor penyelarasan OSM',()=>$('osmAlignmentInput').click(),{icon:'upload'})));
+      if(api.alignmentCount?.())advanced.append(row(btn('Hapus penyelarasan lokal',()=>api.clearAlignments().catch(e=>info(e.message,true)))));
+      advanced.append(row(btn('Buka demo',()=>api.loadDemo().catch(e=>info(e.message,true)),{disabled:api.importing()}),btn('Tentang Arteri',api.about)));
+      if(api.canExport()){
+        const exportBox=$('exportMenu');exportBox.classList.add('settings-export');advanced.append(exportBox);
+      }else $('settingsActions').append($('exportMenu'));
+      updateSettings();return [...items,feed,advanced];
     }
     if(layers.length)out.push(list);
     else out.push(card('layers','No feeds loaded','Add a GTFS ZIP to see routes and stops here.'));
@@ -633,9 +668,15 @@ export function fieldTools(api){
     const b=e.target.closest('button[data-field]');if(b)open(b.dataset.field===tool?'map':b.dataset.field);
   });
   const grip=$('fieldGrip'),sheet=$('fieldSheet');
+  installMobileSheet(sheet,{grip,header:'.field-head',body:'.field-body',onSnap:level=>{
+    if(level>0&&folded&&edit){edit=null;tip();render();overlay();}
+    setLevel(level);
+  }});
+  $('mobileFieldClose').onclick=()=>open('map');
+
   let drag=null,swiped=false;
   grip.onpointerdown=e=>{
-    if(e.button!==0)return;
+    if(api.mobile?.()||e.button!==0)return;
     swiped=false;drag={id:e.pointerId,y:e.clientY};grip.setPointerCapture(e.pointerId);
   };
   grip.onpointermove=e=>{
@@ -656,7 +697,7 @@ export function fieldTools(api){
   grip.onpointerup=e=>endGrip(e,true);
   grip.onpointercancel=e=>endGrip(e,false);
   grip.onclick=e=>{
-    if(e.detail&&swiped)return;
+    if(api.mobile?.()||e.detail&&swiped)return;
     if(folded&&edit){edit=null;tip();render();overlay();}
     setLevel(folded?1:0);
   };
@@ -692,5 +733,5 @@ export function fieldTools(api){
       drafts=saved.drafts.filter(isDraft);draft=drafts.find(d=>d.id===saved.selected)||drafts.at(-1)||null;
     }
   }).catch(e=>{storageError=e.message;}).finally(()=>{loaded=true;if(tool==='record')render();});
-  return {open,tap,overlay,refresh,updateSettings,toggleSettings:()=>open(tool==='layers'?'map':'layers'),error: text=>info(text,true),startRide,close:()=>open('map'),active:()=>tool!=='map'};
+  return {open,tap,overlay,refresh,updateSettings,toggleSettings:()=>open(tool==='layers'?'map':'layers'),error:text=>info(text,true),notice:text=>info(text),startRide,close:()=>open('map'),active:()=>tool!=='map'};
 }

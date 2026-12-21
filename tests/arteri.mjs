@@ -79,3 +79,14 @@ for(const p of files.length?files:['dist/demo.zip']){
   assert.equal(await alignedDisplayLine(changed,'X',[rule]),null);
   assert.equal(await alignedDisplayLine(feedGeometry,'X',[{...rule,coordinates:[[0,0],[1,1]]}]),null);
 }
+
+await import('./mobile-focus.mjs');
+{
+  const {transitMode}=await import('../dist/transit-mode.mjs');
+  for(const value of [3,11,'200','700',800])assert.equal(transitMode(value).mode,'bus');
+  for(const value of [0,1,2,5,12,'101',400,401,405,900])assert.equal(transitMode(value).mode,'rail');
+  for(const value of [4,6,7,null,'',9999,'JAK.46'])assert.equal(transitMode(value).mode,null);
+  assert.deepEqual(transitMode(12).railTypes,['monorail']);
+}
+
+await import('./osm-alignment.mjs');

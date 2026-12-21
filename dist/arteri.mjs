@@ -9,6 +9,8 @@ import {nearbyStopIndex} from './nearby.mjs';
 
 import {stationIndex,mobileDirections,variantName,serviceAt} from './mobile-network.mjs';
 import {installMobileSheet} from './mobile-sheet.mjs';
+import {transitMode} from './transit-mode.mjs';
+import {replaceLocalAlignments,localAlignmentCount} from './road-alignment.mjs';
 
 const phone=matchMedia('(max-width: 720px)');
 let mobile=phone.matches, sheet, lastSelection=null;
@@ -35,7 +37,7 @@ let field=null,geo=null,worker=null,viewRequest=0,viewTransfer=null,flashTimer;
 const colors=(id)=>routeColor(state.routes.get(id)?.diagramColor,state.dark);
 function mapFocus(){
   const stops=state.geoStop?(state.selection?.group??[state.geoStop]):null;
-  if(state.focus)return {routes:[state.focus],stops:stops??state.routePattern?.stops??[]};
+  if(state.focus)return {routes:[state.focus],stops:(mobile?state.routePattern?.stops:stops??state.routePattern?.stops)??[]};
   if(!stops)return null;
   const routes=[...new Set(stops.flatMap(id=>state.stops.get(id)?.routes??[]))];
   return {...stopService(routes.flatMap(id=>state.patterns.get(id)||[]),stops),stops};
@@ -53,14 +55,14 @@ function diagramOptions(useFallback=false){
     stopPatterns:useFallback&&focus?.patterns?new Set(focus.patternKeys):null,
     shapes:useFallback?state.routePattern?.shapeKeys:null, fallbackPattern:useFallback?key:null,
     attention:focus&&{routes:focus.routes,stops:focus.stops.map(id=>index?.get(id)).filter(id=>id!=null)},
-    stop:index?.get(state.geoStop)??null,labels:state.labels,dark:state.dark,all:useFallback,laneMode:state.laneMode,grid:state.grid};
+    stop:index?.get(state.geoStop)??null,strictFocus:useFallback&&mobile,labels:state.labels,dark:state.dark,all:useFallback,laneMode:state.laneMode,grid:state.grid};
 }
 function geoOptions(){
   const selection=mapFocus();
   return {hidden:state.hidden,attention:selection&&{routes:selection.routes,stops:selection.stops},
     shapeKeys:state.routePattern?.shapeKeys,pattern:state.routePattern?.key,
     stopScope:selection?.patterns?{shapeKeys:selection.shapeKeys,patternKeys:selection.patternKeys}:null,
-    geoStop:state.geoStop,dark:state.dark,labels:state.labels,keepRouteColors:mobile,places:mobile?state.places:null,stopGroup:mobile&&state.selection?.group?state.selection.group:null};
+    geoStop:state.geoStop,dark:state.dark,labels:state.labels,keepRouteColors:mobile,strictFocus:mobile,places:mobile?state.places:null,stopGroup:mobile&&state.selection?.group?state.selection.group:null};
 }
 function updateBadge(){
   const d=state.sceneDetail,b=$('viewBadge'),geo=state.mode==='geo';
@@ -641,7 +643,10 @@ function renderMobileStop(s,names,body){
   if(ids.length>1){
     const points=node('div','detail-list');
     points.append(node('div','inspect-subhead','Titik naik · '+ids.length));
-    for(const id of ids)points.append(button(pointLabel(id)+' · '+state.stops.get(id).routes.map(r=>state.routes.get(r)?.code).filter(Boolean).join(', '),()=>pick({type:'geoStop',id,boarding:true,title:stopName(id)+' · '+pointLabel(id)},true),'prebeta-service-row'));
+    for(const id of ids){
+      const point=button(pointLabel(id)+' · '+state.stops.get(id).routes.map(r=>state.routes.get(r)?.code).filter(Boolean).join(', '),()=>pick({type:'geoStop',id,boarding:true,title:stopName(id)+' · '+pointLabel(id)},true),'prebeta-service-row');
+      point.dataset.stopId=id;points.append(point);
+    }
     body.append(points);
   }
   const gtfs=new Map();
@@ -678,6 +683,8 @@ function renderMobileRoute(id,el,names,body,scroll){
     el.querySelector(focus)?.focus({preventScroll:true});
   };
   const caption=node('div','prebeta-route-caption');
+  const vehicle=transitMode(route.type);
+  if(vehicle.label)caption.append(node('span','prebeta-route-mode',vehicle.label));
   const origin=stopName(p.stops[0]);
   if(origin)caption.append(node('span','prebeta-origin','dari '+origin));
   const descriptions=active.patterns.map(q=>{
@@ -866,6 +873,18 @@ $('saveMap').onclick=()=>{
   if(!state.layout)return;
   save(JSON.stringify({format:fmt,version:1,engine:ENGINE,feed:state.feed,layout:state.layout,layoutRoutes:state.layoutRoutes,hidden:[...state.hidden],display:{mode:state.laneMode,grid:state.grid}}),'application/json','.arteri.json');
 };
+async function saveAlignments(entries){
+  replaceLocalAlignments(entries);geo?.features();field?.refresh();
+  try{await saveLocal('osm-alignments',entries);}catch{field?.notice('Penyelarasan dipakai untuk sesi ini saja; penyimpanan tidak tersedia.');return;}
+  field?.notice(entries.length?'Penyelarasan OSM disimpan di perangkat ini. Hanya shape yang cocok yang berubah.':'Penyelarasan OSM lokal dihapus.');
+}
+$('osmAlignmentInput').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!mobile)return;
+  try{
+    if(f.size>4*1024*1024)throw Error('Pilih JSON penyelarasan di bawah 4 MiB.');
+    await saveAlignments(JSON.parse(await f.text()));
+  }catch(err){field?.error(err.message);}
+};
 $('openFiles').onclick=()=>$('fileInput').click();$('useDemo').onclick=()=>demo().catch(e=>failed(e.message));
 for(const [id,base] of [['fileInput',false],['baseInput',true]])$(id).onchange=e=>{
   const f=e.target.files[0];e.target.value='';void loadFile(f,base).catch(e=>field?.error(e.message));
@@ -919,6 +938,7 @@ const geographic=async()=>{if(state.mode!=='geo'||!state.fallback&&!geo?.map)awa
 field=fieldTools({
   feed:()=>state.feed,route:id=>state.routes.get(id),selectedRoute:()=>state.focus?{...state.routes.get(state.focus),pattern:state.routePattern?.key}:null,
   mobile:()=>mobile,routeVisible:id=>!state.hidden.has(id),toggleRoute:id=>{if(!state.hidden.delete(id))state.hidden.add(id);handleVisibility();},
+  alignmentCount:localAlignmentCount,clearAlignments:()=>saveAlignments([]),
   dark:()=>state.dark,setTheme:theme,mode:()=>state.mode,about:()=>$('about').showModal(),
   closeMapPanels:()=>{togglePanel(false);pick(null);},status:(t,e)=>phase(t,e?'error':'ready'),
   geographic,center:(xy,zoom)=>{const v=fieldView(),cur=v?.getView();if(cur)v.setView({center:xy,metersPerPixel:zoom?Math.min(cur.metersPerPixel,metersPerPixel(xy[1],16)):cur.metersPerPixel});field?.overlay();},
@@ -947,7 +967,7 @@ function applyMobile(){
   document.title=mobile?'Arteri · Pre-Beta':alphaPageTitle;
   if(mobile&&!sheet)sheet=installMobileSheet($('inspector'));
   if(!mobile){sheet?.destroy?.();sheet=null;$('mobileStatus').hidden=true;}
-  document.querySelector('.prebeta-top').hidden=!mobile;$('mobileHome').hidden=!mobile;
+  document.querySelector('.prebeta-top').hidden=!mobile;$('mobileHome').hidden=!mobile;$('mobileFieldClose').hidden=!mobile;
   $('mobileSettings').setAttribute('aria-pressed',String($('settingsToggle').getAttribute('aria-pressed')==='true'));
 }
 applyMobile();
@@ -973,7 +993,8 @@ phone.addEventListener('change',e=>{
 if(mobile)void showMode('geo');
 theme(state.dark);diagramControls();resultState();
 void (async()=>{
-  const saved=await restoreLocal('layers').catch(()=>null);
+  const [saved,alignment]=await Promise.all([restoreLocal('layers').catch(()=>null),restoreLocal('osm-alignments').catch(()=>null)]);
+  if(alignment)try{replaceLocalAlignments(alignment);if(mobile)geo?.features();}catch(_){/* Ignore invalid stored entries. */}
   if(state.feed||reading)return;
   if(saved?.version===1&&Array.isArray(saved.layers)&&saved.layers.some(l=>l.enabled!==false&&l.feed))await updateLayers(saved.layers,false);
   else await demo();

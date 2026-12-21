@@ -123,6 +123,7 @@
     <div class="field-tip" id="fieldTapTip" role="status" hidden></div>
     <section id="fieldSheet" class="field-sheet" aria-labelledby="fieldHeading" hidden>
       <button type="button" id="fieldGrip" class="field-grip" aria-label="Resize panel" aria-expanded="true"><i></i></button><div class="field-head"><span class="field-emblem" id="fieldEmblem"></span><div class="field-title"><div id="fieldEyebrow" class="field-eyebrow"></div><h2 id="fieldHeading"></h2></div>
+      <button type="button" hidden id="mobileFieldClose" class="icon-btn prebeta-field-close" aria-label="Tutup panel"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
 </div>
       <div id="fieldBody" class="field-body"></div><div id="fieldMessage" class="field-message" role="status" hidden></div>
     </section>
@@ -137,6 +138,7 @@
   <div class="footer-tools"><button id="labelsToggle" class="text-btn" aria-pressed="true">Labels on</button><span id="scale">—</span><span class="private-note">Files stay on this device</span></div>
 </footer>
 <input type="file" id="draftInput" accept=".json" hidden>
+<input type="file" id="osmAlignmentInput" accept=".json,application/json" hidden>
 <div hidden id="settingsActions">    <details class="export" id="exportMenu">
       <summary class="btn">Export <svg><use href="#i-down"/></svg></summary>
       <div class="menu">
