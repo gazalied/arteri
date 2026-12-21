@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="./vendor/maplibre-gl.css">
 <link rel="stylesheet" href="./arteri.css">
 <link rel="stylesheet" href="./field.css">
+<link rel="stylesheet" href="./mobile-prebeta.css" media="(max-width: 720px)">
 </head>
 <body>
 <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -82,6 +83,11 @@
     <div class="sidebar-footer"><button id="buildShown" class="text-btn" hidden>Re-layout visible routes</button><button id="aboutButton" class="text-btn"><svg><use href="#i-info"/></svg> About Arteri</button></div>
   </aside>
   <section class="mapstage" aria-label="Network map">
+    <div class="prebeta-top" hidden>
+      <button class="prebeta-search" id="mobileTopSearch" type="button" aria-label="Cari rute atau halte" aria-controls="networkPanel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Cari rute atau halte</span></button>
+      <button class="icon-btn prebeta-settings" id="mobileSettings" type="button" aria-label="Pengaturan" aria-controls="fieldSheet"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
+    </div>
+    <span class="prebeta-status" id="mobileStatus" role="status" hidden></span>
     <div class="maplayer schematic" id="schematicLayer"><canvas tabindex="0" id="schematic" aria-label="Interactive network diagram. Drag to move, scroll or pinch to zoom."></canvas></div>
     <div id="geographic" class="maplayer" aria-label="Geographic transit map" hidden></div>
     <div id="mapFallback" class="maplayer schematic" hidden><canvas tabindex="0" id="fallbackCanvas" aria-label="Interactive route geometry without street tiles"></canvas></div>
@@ -123,7 +129,7 @@
     <div class="diagram-key" id="diagramKey"><span><i class="stop-key"></i> Stop</span><span><i class="hub-key"></i> Station</span><span id="oneWayKey" hidden><i class="direction-key"></i> One-way stop</span></div>
   </section>
 </main>
-<nav class="field-dock" id="fieldDock" aria-label="Arteri tools"><button type="button" class="dock-search" id="fieldSearch" aria-label="Find a route or stop"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Search</span></button><button type="button" data-field="ride"><svg aria-hidden="true"><use href="#i-ride"/></svg><span>Ride</span></button><button type="button" data-field="lens"><svg aria-hidden="true"><use href="#i-lens"/></svg><span>Camera</span></button><button type="button" data-field="record"><svg aria-hidden="true"><use href="#i-record"/></svg><span>Record</span></button></nav>
+<nav class="field-dock" id="fieldDock" aria-label="Arteri tools"><button type="button" id="mobileHome" class="prebeta-home" hidden aria-label="Beranda"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button type="button" class="dock-search" id="fieldSearch" aria-label="Find a route or stop"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Search</span></button><button type="button" data-field="ride"><svg aria-hidden="true"><use href="#i-ride"/></svg><span>Ride</span></button><button type="button" data-field="lens"><svg aria-hidden="true"><use href="#i-lens"/></svg><span>Camera</span></button><button type="button" data-field="record"><svg aria-hidden="true"><use href="#i-record"/></svg><span>Record</span></button></nav>
 <footer class="status-strip">
   <div id="runStatus" class="run-status" role="status"><span class="state-dot"></span><span id="phaseText">Waiting for a feed</span></div>
   <div class="activity" id="activity" hidden><progress id="progress" max="100" value="0" aria-label="Compilation progress"></progress><button id="cancelCompile" class="text-btn">Cancel</button></div>

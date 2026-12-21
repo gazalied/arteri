@@ -148,14 +148,19 @@ export function makeNetwork(data,filename=''){
   if(hasFallback)warnings.push('Routes without shapes are drawn between stops.');
   scan(data,'transfers',null,g=>{
     const a=stops.get(g('from_stop_id')),b=stops.get(g('to_stop_id'));
-    if(!a||!b||a===b||!a.routes.length||!b.routes.length)return;
+    if(!a||!b||a===b)return;
     // Route-specific rules aren't generic walk links.
     if(g('from_route_id')||g('to_route_id')||g('from_trip_id')||g('to_trip_id'))return;
-    if(['','0','1','2'].includes(g('transfer_type'))&&!a.transfers.includes(b.id))a.transfers.push(b.id);
+    if(!['','0','1','2'].includes(g('transfer_type')))return;
+    if(a.routes.length&&b.routes.length&&!a.transfers.includes(b.id))a.transfers.push(b.id);
+    if((a.type==='1'||b.type==='1')&&(a.routes.length||a.type==='1')&&(b.routes.length||b.type==='1')){
+      const list=a.stationTransfers??=[];
+      if(!list.includes(b.id))list.push(b.id);
+    }
   });
   const served=[...stops.values()].filter(s=>s.xy&&s.routes.length);
   return { name:agency||filename.replace(/\.zip$/i,'').replace(/[_-]+/g,' ')||'Transit network',
-    file:filename,routes,stops:served,groups:[...stops.values()].filter(s=>s.type==='1').map(({id,name,xy})=>({id,name,xy})),
+    file:filename,routes,stops:served,groups:[...stops.values()].filter(s=>s.type==='1').map(({id,name,xy,stationTransfers})=>({id,name,xy,...(stationTransfers?.length?{stationTransfers}:{})})),
     patterns:[...variants.values()].sort((a,b)=>all.get(a.route).rank-all.get(b.route).rank||b.trips-a.trips||a.key.localeCompare(b.key)),
     geometry,hasFallback,warnings,counts:{routes:all.size,stops:served.length,patterns:variants.size,trips:trips.size},
   };
