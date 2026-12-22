@@ -1,5 +1,7 @@
 # Decisions for the schematic evaluation
 
+Historical rationale for the experimental desktop renderer; current geographic alignment is a separate display pipeline described in [ARCHITECTURE](ARCHITECTURE.md) and [METHODOLOGY](METHODOLOGY.md).
+
 ## Formulate room before geometry
 
 Classic Arteri matches shared infrastructure and solves many boarding and shape irregularities. Its recurring layout issue is structural. It fits a fixed grid and draws centerlines before it makes lane and station demands explicit. Many late fixes have to fit within that geometry. Dense approaches and apparently simple joins compete for the same space. No historical note established why that architecture was originally chosen.

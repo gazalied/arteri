@@ -1,5 +1,7 @@
 # Schematic cartography
 
+This describes the experimental desktop schematic, not the mobile geographic map. Classic remains the desktop default; mobile Pre-Beta intentionally uses geography.
+
 The historical [FDTJ downtown bus map](https://www.transportforjakarta.com/_files/ugd/3e64af_f9976c69025945459f94d9b494e463b4.pdf) and the [Menteng locality map](https://transportforjakarta.or.id/peta/) establish the visual reference. Evaluate whether a reader can follow a route, understand branch departures, recognize the street structure and distinguish the actual boarding locations. The historical editions describe their own service network. Arteri draws the services in the imported feed.
 
 The experimental engine plans space in schematic units. One unit begins at 100 metres in the projection. Lane pitch is 0.158 units, nominal stroke 0.115 units, and outer clearance 0.158 units on either side. The envelope is the nominal stroke plus the gaps between lane centers and both margins. Stops and complex junctions add point clearance. Screen stroke dimensions vary with the zoom level.

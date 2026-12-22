@@ -1,4 +1,6 @@
-# Schematic benchmark
+# Historical schematic benchmark
+
+This evaluates the earlier desktop schematic compiler. See [VALIDATION](VALIDATION.md) for the phone Pre-Beta geographic alignment audit; the two evaluations are not directly comparable.
 
 The [evaluation run](https://github.com/gazalied/arteri/actions/runs/48226792281) used the classic compiler carried forward from [ae2fd8c](https://github.com/gazalied/arteri/tree/ae2fd8c02c41ae91408634e0943ed523f6a08366) and the candidate at [e687b83](https://github.com/gazalied/arteri/tree/e687b8394b8a7da0590f1f10eedb8f629e64d749). All comparisons within each dataset use the same ZIP and selected routes. The [artifact](https://github.com/gazalied/arteri/actions/runs/48226792281/artifacts/16247967463) includes the raw SVGs, metrics, visual comparisons and browser screenshots. Copies of the visual comparisons below are kept with the repository.
 

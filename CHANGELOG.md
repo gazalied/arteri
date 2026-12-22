@@ -1,0 +1,31 @@
+# ARTERI — Changelog
+
+Dates refer to verified development/release milestones. Mobile Pre-Beta is the current geographic-first phone experience; the desktop Alpha version number remains 0.0.16.
+
+## 2026-12-22 — Automatic geographic alignment (mobile)
+
+- Introduced shared mode-aware map matching, regional OSM graph packs, background processing, local caching and regional PBF/JSON import.
+- Preserves the original feed and fieldwork; ambiguous sections are not forced onto a road or railway.
+- Validated full and partial acceptance on the pinned TransJakarta feed; tested a community MRT Jakarta feed for rail interoperability.
+- Also corrected both directions of JAK.47 near Simpang Herman Susilo and improved matching of small GPS dwell reversals.
+
+[Automatic alignment commit](https://github.com/gazalied/arteri/commit/f0cc16e8f878dc99e0991a6aa191cc7722c86106) · [JAK.47 correction](https://github.com/gazalied/arteri/commit/3445db8aa59158db88658db81bc64c04f1d3a713) · [Validation](VALIDATION.md)
+
+## 2026-12-21 — Mobile Pre-Beta
+
+- Introduced phone-only map-first navigation, search, route/stop detail sheets, and a geographic-first experience.
+- Kept desktop Alpha controls and schematic tools.
+- Refined route direction and via controls, preserved camera position and kept route connection badges colour-coded.
+- Added strict route/pattern and served-stop map focus.
+- Made mobile sheets edge-to-edge, Settings draggable, and advanced controls collapsible.
+- Added initial individually reviewed OSM corrections and road/rail classification.
+
+[Phone UI PR](https://github.com/gazalied/arteri/pull/8) · [Phone refinements](https://github.com/gazalied/arteri/commit/1c9673ea5daa50efbd95460428c3b3f1e8a21710) · [Successful deployment](https://github.com/gazalied/arteri/actions/runs/50825385974)
+
+## Earlier Alpha / experimental schematic
+
+The Classic compiler and desktop interface were retained at Alpha 0.0.16. Bundle v2 remains an experimental alternative with a separate layout graph, ordered ribbons, and historical comparison metrics. Earlier development evidence is preserved in [BENCHMARKS](BENCHMARKS.md), [CARTOGRAPHY](CARTOGRAPHY.md) and [DECISIONS](DECISIONS.md), not represented as a finished phone release.
+
+## Open (not released)
+
+See [STATUS](STATUS.md) and [KNOWN ISSUES](KNOWN_ISSUES.md) for the mobile startup flash, remaining geometry gaps, and schematic readiness.
