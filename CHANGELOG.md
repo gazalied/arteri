@@ -2,6 +2,13 @@
 
 Dates refer to verified development/release milestones. Mobile Pre-Beta is the current geographic-first phone experience; the desktop Alpha version number remains 0.0.16.
 
+## 2026-12-22 — Mobile map type and startup
+
+- Added a full-width map-type picker with illustrated Geografis and Skematis choices and an active-state outline.
+- Geographic remains the startup default; schematic compiles locally on demand without requiring a fresh GTFS import.
+- Phone-only first-paint classification prevents the old Alpha toolbar and schematic canvas from flashing before the module loads.
+- Schematic detail and grid controls live in the phone picker; desktop remains unchanged.
+
 ## 2026-12-22 — Automatic geographic alignment (mobile)
 
 - Introduced shared mode-aware map matching, regional OSM graph packs, background processing, local caching and regional PBF/JSON import.
@@ -28,4 +35,4 @@ The Classic compiler and desktop interface were retained at Alpha 0.0.16. Bundle
 
 ## Open (not released)
 
-See [STATUS](STATUS.md) and [KNOWN ISSUES](KNOWN_ISSUES.md) for the mobile startup flash, remaining geometry gaps, and schematic readiness.
+See [STATUS](STATUS.md) and [KNOWN ISSUES](KNOWN_ISSUES.md) for remaining geometry gaps, physical-device validation, and schematic readiness.

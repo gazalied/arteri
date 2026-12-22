@@ -1,5 +1,13 @@
 # ARTERI — Validation and test evidence
 
+## 22 December 2026 — Phone map type and startup
+
+- Chromium 390 × 800 touch viewport, dark theme: delayed the main module deliberately, then checked that the phone search, Home and loading status were visible and the desktop toolbar and schematic canvas were not.
+- Opened the map-type sheet, verified the active tile, switched geographic → schematic → geographic with the bundled demonstration feed, and dismissed the sheet with Escape.
+- Imported the pinned 241-route TransJakarta feed (SHA-256 below), generated the schematic in the existing worker, opened the schematic detail sheet, toggled its grid and returned to geography. No uncaught page errors were observed. This confirms mode switching and import, not schematic cartographic accuracy.
+- In a 1200 × 850 desktop viewport, verified the Alpha toolbar and default schematic remained visible and the mobile map-type button was hidden.
+- Existing Node regression suites (GTFS, atlas, bundle, local style, viewport, field, auto alignment, mobile focus, OSM alignment) all passed. External street tiles were unavailable in the browser test environment; physical mobile startup/loading time has not been measured.
+
 ## 22 December 2026 — Mobile geographic alignment
 
 Application commit: [f0cc16e](https://github.com/gazalied/arteri/commit/f0cc16e8f878dc99e0991a6aa191cc7722c86106). The [GitHub Pages workflow](https://github.com/gazalied/arteri/actions/runs/50987424591) completed successfully; selected live code modules, graph manifest and a graph tile were compared byte-for-byte with the release files.

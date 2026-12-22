@@ -10,7 +10,7 @@ ARTERI turns a local GTFS Schedule feed into an interactive public-transport map
 
 | Phone (up to 720 CSS px) | Desktop |
 | --- | --- |
-| Map-first geographic view, search, draggable route and stop panels, Settings | Geographic and schematic views; Classic schematic is the default |
+| Map-first geographic view, map-type picker, search, draggable route and stop panels, Settings | Geographic and schematic views; Classic schematic is the default |
 | Filter the map by a selected route, pattern or served stop | Classic and experimental Bundle v2 renderers, Compact/Detailed, SVG export |
 | Automatic mode-aware OSM alignment where a graph is available | Original GTFS geographic geometry, without phone-only alignment |
 | Home, Ride, Camera and Record | Existing Alpha controls and field tools |
@@ -30,7 +30,7 @@ The current TransJakarta audit attempted all 694 source shapes: 654 had accepted
 
 ## Geographic versus schematic
 
-The schematic is a separate GTFS-derived cartographic representation. Classic remains the desktop default and Bundle v2 is experimental. It must preserve route identities, ordered boarding calls and transfer relationships while simplifying the drawing. Dense junctions still need work; the mobile Pre-Beta deliberately ships without a schematic toggle.
+The schematic is a separate GTFS-derived cartographic representation. Classic remains the desktop default and Bundle v2 is experimental. It must preserve route identities, ordered boarding calls and transfer relationships while simplifying the drawing. Dense junctions still need work. On phones, tap the layers icon to switch between Geografis and Skematis; the schematic is generated on demand from the loaded GTFS, while geographic view remains the startup default.
 
 [Historical desktop comparison](BENCHMARKS.md) (not a current mobile screenshot):
 

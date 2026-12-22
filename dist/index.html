@@ -17,6 +17,16 @@
 <link rel="stylesheet" href="./mobile-prebeta.css" media="(max-width: 720px)">
 </head>
 <body>
+<script>
+// Classify the phone shell before any of its markup can paint.
+if (matchMedia('(max-width: 720px)').matches) {
+  document.body.classList.add('mobile-prebeta');
+  try {
+    const saved = localStorage.getItem('arteri-theme');
+    document.documentElement.dataset.theme = (saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  } catch (_) {}
+}
+</script>
 <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></symbol>
 <symbol id="i-geo" viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></symbol>
@@ -88,6 +98,8 @@
       <button class="prebeta-search" id="mobileTopSearch" type="button" aria-label="Cari rute atau halte" aria-controls="networkPanel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Cari rute atau halte</span></button>
       <button class="icon-btn prebeta-settings" id="mobileSettings" type="button" aria-label="Pengaturan" aria-controls="fieldSheet"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
     </div>
+    <button type="button" class="field-icon prebeta-map-type" id="mobileMapType" aria-label="Jenis peta" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#i-layers"/></svg></button>
+    <div class="prebeta-startup" id="mobileStartup" role="status" hidden><i aria-hidden="true"></i>Memuat peta…</div>
     <span class="prebeta-status" id="mobileStatus" role="status" hidden></span>
     <div class="maplayer schematic" id="schematicLayer"><canvas tabindex="0" id="schematic" aria-label="Interactive network diagram. Drag to move, scroll or pinch to zoom."></canvas></div>
     <div id="geographic" class="maplayer" aria-label="Geographic transit map" hidden></div>
@@ -147,6 +159,43 @@
         <button id="saveMap">Save compiled map</button>
       </div>
     </details></div>
+<dialog id="mobileMapTypeDialog" class="prebeta-map-dialog" aria-labelledby="mobileMapTypeHeading">
+  <div class="prebeta-map-type-head"><h2 id="mobileMapTypeHeading">Jenis peta</h2>
+    <button type="button" class="icon-btn" id="mobileMapTypeClose" aria-label="Tutup"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="prebeta-map-type-grid" role="group" aria-label="Jenis peta">
+    <button type="button" class="prebeta-map-choice" data-mobile-map-mode="geo" aria-pressed="true">
+      <span class="prebeta-map-preview"><svg viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" fill="#e9efe8"/><path d="M0 0H100V22L82 30 61 14 37 38 20 23 0 28Z" fill="#acd5ba"/>
+        <path d="M64 -10Q40 21 57 44T48 110" fill="none" stroke="#aadbed" stroke-width="15"/>
+        <g fill="none" stroke="#c4c9c5" stroke-width="8"><path d="M-8 77L47 51 86 42 108 10"/><path d="M12 -9L24 52 79 108"/><path d="M-5 26L43 22 90 66 105 67"/></g>
+        <g fill="none" stroke="#fff" stroke-width="5"><path d="M-8 77L47 51 86 42 108 10"/><path d="M12 -9L24 52 79 108"/><path d="M-5 26L43 22 90 66 105 67"/></g>
+        <path d="M-5 77L47 51 86 42 104 16" stroke="#367ab9" stroke-width="4" fill="none"/><path d="M16 -5L24 52 79 108" stroke="#d75d48" stroke-width="4" fill="none"/>
+        <g fill="#fff" stroke="#367ab9" stroke-width="2"><circle cx="47" cy="51" r="3"/><circle cx="86" cy="42" r="3"/></g>
+      </svg></span><span>Geografis</span>
+    </button>
+    <button type="button" class="prebeta-map-choice" data-mobile-map-mode="diagram" aria-pressed="false">
+      <span class="prebeta-map-preview"><svg viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" fill="#faf9f5"/>
+        <g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 -5V28L49 61H105" stroke="#d75d48"/><path d="M-5 68H36L61 43H105" stroke="#367ab9"/>
+          <path d="M69 -5V27L49 47V105" stroke="#54a680"/>
+        </g><g fill="#faf9f5" stroke="#263644" stroke-width="1.8"><circle cx="16" cy="28" r="4"/><circle cx="49" cy="61" r="5"/><circle cx="69" cy="27" r="4"/><circle cx="80" cy="43" r="4"/><circle cx="49" cy="85" r="4"/></g>
+      </svg></span><span>Skematis</span>
+    </button>
+  </div>
+  <div id="mobileSchematicDetails" class="prebeta-map-details" hidden>
+    <h3>Detail skematis</h3>
+    <div class="diagram-tools">
+      <div class="diagram-switch" role="group" aria-label="Detail skematis">
+        <button type="button" data-lanes="compact" aria-pressed="false">Ringkas</button>
+        <button type="button" data-lanes="detailed" aria-pressed="true">Detail</button>
+      </div>
+      <button type="button" class="diagram-grid-btn" id="mobileGridToggle" aria-pressed="false">Grid</button>
+    </div>
+  </div>
+  <p class="prebeta-map-note" id="mobileMapTypeNote">Peta skematis tidak mengikuti skala geografis.</p>
+</dialog>
 <dialog class="lens-view" id="lensView" aria-label="Nearby stop camera"><video id="lensVideo" autoplay muted playsinline></video><div class="lens-shade"></div><div class="lens-pins" id="lensPins"></div>
   <header class="lens-head"><span class="lens-brand"><svg aria-hidden="true"><use href="#i-lens"/></svg> Nearby stops</span><button type="button" class="field-icon" id="lensClose" aria-label="Close camera"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <footer class="lens-footer"><div id="lensSelected" class="lens-selected" hidden></div><b id="lensStatus" role="status"></b><small id="lensDetail"></small><button type="button" class="field-button" id="lensBack">Back to map</button></footer>
