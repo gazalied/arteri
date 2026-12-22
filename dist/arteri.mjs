@@ -13,7 +13,7 @@ import {transitMode} from './transit-mode.mjs';
 import {replaceLocalAlignments,localAlignmentCount} from './road-alignment.mjs';
 
 const phone=matchMedia('(max-width: 720px)');
-let mobile=phone.matches, sheet, lastSelection=null;
+let mobile=phone.matches, sheet, lastSelection=null, localOSM=null, osmStatus={state:'idle'};
 const $=id=>document.getElementById(id), number=n=>Number(n).toLocaleString('en-GB');
 const duration=ms=>ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(1)+' s';
 const bundleRenderer='bundle-v2';
@@ -62,7 +62,7 @@ function geoOptions(){
   return {hidden:state.hidden,attention:selection&&{routes:selection.routes,stops:selection.stops},
     shapeKeys:state.routePattern?.shapeKeys,pattern:state.routePattern?.key,
     stopScope:selection?.patterns?{shapeKeys:selection.shapeKeys,patternKeys:selection.patternKeys}:null,
-    geoStop:state.geoStop,dark:state.dark,labels:state.labels,keepRouteColors:mobile,strictFocus:mobile,places:mobile?state.places:null,stopGroup:mobile&&state.selection?.group?state.selection.group:null};
+    geoStop:state.geoStop,dark:state.dark,labels:state.labels,keepRouteColors:mobile,strictFocus:mobile,autoAlign:mobile&&!state.example,places:mobile?state.places:null,stopGroup:mobile&&state.selection?.group?state.selection.group:null};
 }
 function updateBadge(){
   const d=state.sceneDetail,b=$('viewBadge'),geo=state.mode==='geo';
@@ -218,7 +218,8 @@ async function showMode(mode){
   if(state.fallback){
     drawFallback.resize();acceptView(drawFallback,transfer);drawFallback.draw();return;
   }
-  if(!geo)geo=new GeographicView($('geographic'),{pick,compactAttribution:mobile,tap:xy=>field?.tap(xy),move:bearing=>{field?.overlay();$('northUp').style.setProperty('--bearing',(-bearing)+'deg');},zoom:k=>{if(state.mode==='geo')$('scale').textContent='Zoom '+k.toFixed(1);},basemap:ok=>{state.basemap=ok;notice();}});
+  if(!geo)geo=new GeographicView($('geographic'),{pick,compactAttribution:mobile,tap:xy=>field?.tap(xy),move:bearing=>{field?.overlay();$('northUp').style.setProperty('--bearing',(-bearing)+'deg');},zoom:k=>{if(state.mode==='geo')$('scale').textContent='Zoom '+k.toFixed(1);},basemap:ok=>{state.basemap=ok;notice();},alignment:status=>{osmStatus=status;const n=$('osmMatchStatus');if(n)n.textContent=osmStatusText();}});
+  geo.localOSM=localOSM;
   const map=geo;
   try{
     map.options(geoOptions());await map.open();
@@ -377,7 +378,7 @@ function validSave(project){
 function loadFeed(feed,example){
   if(feed.routes.some(r=>r.sourceColor&&r.diagramColor!==r.sourceColor))feed={...feed,routes:feed.routes.map(r=>({...r,diagramColor:r.sourceColor||r.diagramColor||r.color}))};
   viewTransfer=null;clearFlash();
-  state.feed=feed;state.layout=null;state.preview=false;state.full=null;state.sceneDetail=null;state.layoutRoutes=null;state.rendererFallback=false;state.nodeForStop.clear();state.hidden=new Set();
+  state.feed=feed;state.example=!!example;state.layout=null;state.preview=false;state.full=null;state.sceneDetail=null;state.layoutRoutes=null;state.rendererFallback=false;state.nodeForStop.clear();state.hidden=new Set();
   state.routes=new Map(feed.routes.map(r=>[r.id,r]));state.stops=new Map(feed.stops.map(s=>[s.id,s]));state.patterns=new Map();
   state.nearby=nearbyStopIndex(feed.stops);state.places=stationIndex(feed);lastSelection=null;
   for(const p of feed.patterns){if(!state.patterns.has(p.route))state.patterns.set(p.route,[]);state.patterns.get(p.route).push(p);}
@@ -873,6 +874,33 @@ $('saveMap').onclick=()=>{
   if(!state.layout)return;
   save(JSON.stringify({format:fmt,version:1,engine:ENGINE,feed:state.feed,layout:state.layout,layoutRoutes:state.layoutRoutes,hidden:[...state.hidden],display:{mode:state.laneMode,grid:state.grid}}),'application/json','.arteri.json');
 };
+function osmStatusText(){
+ const s=osmStatus;
+ if(s.state==='matching')return 'Menyelaraskan otomatis · '+(s.done||0)+'/'+(s.total||0)+' shape';
+ if(s.state==='done')return s.total?'OSM: '+Math.round(100*(s.acceptedM||0)/Math.max(1,s.totalM||0))+'% panjang shape · '+s.matched+'/'+s.total+' shape ('+s.partial+' sebagian). Yang tidak pasti tetap GTFS.':'Tidak ada shape yang bisa diselaraskan.';
+ if(s.state==='error'||s.state==='unavailable')return 'Jaringan OSM belum tersedia. Shape GTFS tetap ditampilkan.';
+ return 'Penyelarasan jalan/rel otomatis saat GTFS dibuka.';
+}
+async function setLocalOSM(record){
+ localOSM=record;if(geo){geo.localOSM=record;geo.features();}
+ try{await saveLocal('osm-graph',record);}catch{field?.notice('Data OSM tersedia untuk sesi ini saja.');}
+ field?.refresh();
+}
+$('osmGraphInput').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f||!mobile)return;
+ try{
+  if(f.name.toLowerCase().endsWith('.pbf')){
+   if(f.size>128*1024*1024)throw Error('Pilih OSM PBF kota di bawah 128 MiB.');
+   await setLocalOSM({id:crypto.randomUUID(),pbf:f});
+   field?.notice('Data OSM PBF disimpan. Penyelarasan berjalan otomatis.');return;
+  }
+  if(f.size>64*1024*1024)throw Error('Pilih data OSM regional JSON di bawah 64 MiB.');
+  const graph=JSON.parse(await f.text());
+  if(!Array.isArray(graph.elements)||graph.elements.length>200000||!graph.elements.some(w=>w.type==='way'&&Array.isArray(w.geometry)&&w.geometry.length===w.nodes?.length))throw Error('Perlu data OSM dengan way, node ID, dan geometry (format Overpass out geom).');
+  await setLocalOSM({id:crypto.randomUUID(),graph});
+  field?.notice('Jaringan OSM lokal disimpan. Semua shape diproses otomatis.');
+ }catch(err){field?.error(err.message);}
+};
 async function saveAlignments(entries){
   replaceLocalAlignments(entries);geo?.features();field?.refresh();
   try{await saveLocal('osm-alignments',entries);}catch{field?.notice('Penyelarasan dipakai untuk sesi ini saja; penyimpanan tidak tersedia.');return;}
@@ -938,7 +966,7 @@ const geographic=async()=>{if(state.mode!=='geo'||!state.fallback&&!geo?.map)awa
 field=fieldTools({
   feed:()=>state.feed,route:id=>state.routes.get(id),selectedRoute:()=>state.focus?{...state.routes.get(state.focus),pattern:state.routePattern?.key}:null,
   mobile:()=>mobile,routeVisible:id=>!state.hidden.has(id),toggleRoute:id=>{if(!state.hidden.delete(id))state.hidden.add(id);handleVisibility();},
-  alignmentCount:localAlignmentCount,clearAlignments:()=>saveAlignments([]),
+  alignmentCount:localAlignmentCount,clearAlignments:()=>saveAlignments([]),osmStatus:osmStatusText,osmGraphLoaded:()=>!!localOSM,clearOSMGraph:()=>setLocalOSM(null),
   dark:()=>state.dark,setTheme:theme,mode:()=>state.mode,about:()=>$('about').showModal(),
   closeMapPanels:()=>{togglePanel(false);pick(null);},status:(t,e)=>phase(t,e?'error':'ready'),
   geographic,center:(xy,zoom)=>{const v=fieldView(),cur=v?.getView();if(cur)v.setView({center:xy,metersPerPixel:zoom?Math.min(cur.metersPerPixel,metersPerPixel(xy[1],16)):cur.metersPerPixel});field?.overlay();},
@@ -993,7 +1021,8 @@ phone.addEventListener('change',e=>{
 if(mobile)void showMode('geo');
 theme(state.dark);diagramControls();resultState();
 void (async()=>{
-  const [saved,alignment]=await Promise.all([restoreLocal('layers').catch(()=>null),restoreLocal('osm-alignments').catch(()=>null)]);
+  const [saved,alignment,graph]=await Promise.all([restoreLocal('layers').catch(()=>null),restoreLocal('osm-alignments').catch(()=>null),restoreLocal('osm-graph').catch(()=>null)]);
+  if(graph?.graph||graph?.pbf){localOSM=graph;if(geo)geo.localOSM=graph;}
   if(alignment)try{replaceLocalAlignments(alignment);if(mobile)geo?.features();}catch(_){/* Ignore invalid stored entries. */}
   if(state.feed||reading)return;
   if(saved?.version===1&&Array.isArray(saved.layers)&&saved.layers.some(l=>l.enabled!==false&&l.feed))await updateLayers(saved.layers,false);

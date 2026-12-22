@@ -1,5 +1,6 @@
 import {routeColor} from './feed.mjs';
-import {alignedDisplayLine} from './road-alignment.mjs';
+import {reviewedPatches,mergeDisplayPatches} from './road-alignment.mjs';
+import {jobsFor} from './auto-alignment.mjs';
 import {metersPerPixel,mercatorCamera,onScreen} from './viewport.mjs';
 import {contextInk,contextOpacity} from './diagram.mjs';
 const STYLES=['https://tiles.openfreemap.org/styles/positron','https://tiles.openfreemap.org/styles/dark'];
@@ -35,6 +36,7 @@ export class GeographicView {
       this.map.on('click',e=>{if(!this.events.tap?.([e.lngLat.wrap().lng,e.lngLat.lat]))this.pick(e.point);});
       this.map.on('mousemove',e=>{if(!this.map.getLayer('arteri-stops'))return;const h=this.map.queryRenderedFeatures(e.point,{layers:[...this.layersForStops(),'arteri-routes','arteri-focus']});this.map.getCanvas().style.cursor=h.length?'pointer':'grab';});
       this.map.on('move',()=>this.events.move?.(this.map.getBearing()));
+      this.map.on('moveend',()=>{const c=this.map.getCenter();this.osmWorker?.postMessage({type:'priority',center:[c.lng,c.lat]});});
       this.map.on('zoom',()=>this.events.zoom?.(this.map.getZoom()));
       this.useBasemap();
       return this;
@@ -56,12 +58,13 @@ export class GeographicView {
     }
   }
   setFeed(feed,opt,fit=true){
-    if(feed!==this.feed){this.feed=feed;this.places=opt.places;this.needsFit=true;this.features();}
+    if(feed!==this.feed){this.feed=feed;this.places=opt.places;this.autoAlign=opt.autoAlign;this.needsFit=true;this.features();}
     this.options(opt);
     if(fit&&this.needsFit)this.fit();
   }
   features(){
     if(!this.feed)return;
+    this.osmWorker?.terminate();this.osmWorker=null;clearTimeout(this.osmTimer);
     const colors=new Map(this.feed.routes.map(x=>[x.id,x.diagramColor]));
     this.shapes=fc(this.feed.geometry.map(g=>f('LineString',g.coords,{rid:g.route,key:g.key||'',pattern:g.pattern||'',source:g.source,color:routeColor(colors.get(g.route),false),night:routeColor(colors.get(g.route),true)})));
     this.points=fc(this.places
@@ -73,19 +76,46 @@ export class GeographicView {
     for(const p of this.feed.stops)add(p.xy);
     if(!Number.isFinite(a))for(const s of this.feed.geometry)for(const p of s.coords)add(p);
     this.bounds=[a,b,c,d];this.layers();
-    // Only the phone's geographic scene uses reviewed street-aligned display
-    // geometry; stop markers, feed data, exports and tracking remain raw GTFS.
+    // Phone geographic display only. The immutable feed, boarding calls,
+    // field tools, desktop map and schematic layout never see matched geometry.
     if(this.places){
       const original=this.shapes,routes=new Map(this.feed.routes.map(r=>[r.id,r]));
-      Promise.all(this.feed.geometry.map(g=>{const r=routes.get(g.route);return alignedDisplayLine(g,r?.code,undefined,r?.type);})).then(lines=>{
-        if(this.shapes!==original||!this.places||!lines.some(Boolean))return;
-        for(const [i,coords] of lines.entries())if(coords){
-          original.features[i].geometry.coordinates=coords;
-          original.features[i].properties.roadAligned=true;
-        }
-        this.map?.getSource('arteri-shapes')?.setData(original);
-      }).catch(()=>{}); // A missing or unverified catalog leaves the raw line intact.
-    }
+      const reviewed=Promise.all(this.feed.geometry.map(g=>{const r=routes.get(g.route);return reviewedPatches(g,r?.code,undefined,r?.type);}));
+      reviewed.then(rows=>{
+        if(this.shapes!==original||!this.places)return;
+        const update=(i,automatic=[])=>{
+          const raw=this.feed.geometry[i].coords;
+          const coords=mergeDisplayPatches(raw,rows[i],automatic);
+          if(coords){
+            original.features[i].geometry.coordinates=coords;
+            original.features[i].properties.roadAligned=true;
+          }
+        };
+        rows.forEach((p,i)=>{if(p.length)update(i);});
+        const redraw=()=>{clearTimeout(this.osmTimer);this.osmTimer=null;if(this.shapes===original)this.map?.getSource('arteri-shapes')?.setData(original);};
+        if(rows.some(p=>p.length))redraw();
+        const jobs=this.autoAlign?jobsFor(this.feed):[];
+        if(!jobs.length){this.events.alignment?.({state:'idle',total:0,done:0});return;}
+        try{
+          const w=new Worker(new URL('./osm-alignment-worker.mjs',import.meta.url),{type:'module'});
+          this.osmWorker=w;
+          this.events.alignment?.({state:'matching',total:jobs.length,done:0,matched:0});
+          w.onmessage=({data})=>{
+            if(this.shapes!==original||this.osmWorker!==w)return;
+            if(data.type==='patch'&&Number.isInteger(data.i)&&this.feed.geometry[data.i]){
+              update(data.i,data.patches);
+              if(!this.osmTimer)this.osmTimer=setTimeout(redraw,450);
+            }else if(data.type==='status'){
+              this.events.alignment?.(data.summary);
+              if(data.summary.state!=='matching'){redraw();w.terminate();this.osmWorker=null;}
+            }
+          };
+          w.onerror=()=>{if(this.osmWorker===w){w.terminate();this.osmWorker=null;this.events.alignment?.({state:'error'});}};
+          w.postMessage({type:'start',jobs,local:this.localOSM||null});
+          const c=this.map?.getCenter();if(c)w.postMessage({type:'priority',center:[c.lng,c.lat]});
+        }catch{this.events.alignment?.({state:'error'});}
+      }).catch(()=>this.events.alignment?.({state:'error'}));
+    }else this.events.alignment?.({state:'idle'});
   }
   layers(){
     const m=this.map;if(!m||!this.shapes||!m.getStyle())return;
@@ -119,7 +149,7 @@ export class GeographicView {
     }catch(_){/* A pending style.load will apply the sources. */}
   }
   options(opt){
-    const change=this.dark!==opt.dark;this.opt=opt;this.dark=opt.dark;
+    const change=this.dark!==opt.dark;this.opt=opt;this.dark=opt.dark;this.autoAlign=opt.autoAlign;
     if(this.map&&change)this.useBasemap();
     if(this.feed&&this.places!==opt.places){this.places=opt.places;this.features();}
     this.apply();

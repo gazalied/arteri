@@ -90,3 +90,5 @@ await import('./mobile-focus.mjs');
 }
 
 await import('./osm-alignment.mjs');
+
+await import('./auto-alignment.mjs');

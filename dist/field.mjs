@@ -599,6 +599,9 @@ export function fieldTools(api){
       const items=[appearance,summary];
       if(!first||first.demo)items.push(row(btn('Buka GTFS',()=>$('baseInput').click(),{icon:'upload',primary:true,css:'wide',disabled:api.importing()})));
       if(api.importing())items.push(el('div','field-meta','Membaca GTFS…'));
+      const osmInfo=el('div','field-meta',api.osmStatus?.()||'');osmInfo.id='osmMatchStatus';
+      advanced.append(osmInfo,row(btn('Tambah jaringan OSM regional',()=>$('osmGraphInput').click(),{icon:'upload'})));
+      if(api.osmGraphLoaded?.())advanced.append(row(btn('Hapus jaringan OSM lokal',()=>api.clearOSMGraph().catch(e=>info(e.message,true)))));
       advanced.append(row(btn('Impor penyelarasan OSM',()=>$('osmAlignmentInput').click(),{icon:'upload'})));
       if(api.alignmentCount?.())advanced.append(row(btn('Hapus penyelarasan lokal',()=>api.clearAlignments().catch(e=>info(e.message,true)))));
       advanced.append(row(btn('Buka demo',()=>api.loadDemo().catch(e=>info(e.message,true)),{disabled:api.importing()}),btn('Tentang Arteri',api.about)));

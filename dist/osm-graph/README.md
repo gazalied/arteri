@@ -1,0 +1,4 @@
+# Regional OSM routing graph
+Data © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Source and snapshot date are recorded in each region's manifest. Tiles retain real OSM node IDs, directed way tags, and coordinates, with no GTFS data.
+To add any region: download an OSM PBF regional extract, run tools/build-osm-pack.py with its bounding box, and add the directory name to catalog.json. The client discovers the packs automatically. No requests to public Overpass services. The initial Jakarta pack uses Geofabrik Java 2026-12-21, clipped to OSM roads around transit corridors plus passenger rail to limit mobile downloads; it is not a complete metropolitan road graph. A full regional PBF or OSM out geom JSON can be imported from Settings for additional roads and regions.
