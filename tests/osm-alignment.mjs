@@ -18,4 +18,7 @@ assert.equal(matchShape(shape,[],graph(road,parallel)).reason,'ambiguous-paralle
 const fakeJoin=make(6,[50,100].map(p),{highway:'residential'});
 assert.equal(matchShape(shape,[],graph(make(5,[0,50].map(p),{highway:'residential'}),fakeJoin)).status,'raw');
 assert.equal(matchShape(shape,[p(85),p(15)],graph(road)).status,'raw');
-console.log('Synthetic: 10 acceptance/rejection assertions passed');
+// A stationary GPS sample can go backwards by less than a metre.
+const dwell=[0,25,50,50.1,49.5,50.5,75,100].map(n=>[p(n)[0],p(n)[1]+.000035]);
+assert.equal(matchShape(dwell,[],graph(road)).status,'matched');
+console.log('Synthetic: 11 acceptance/rejection assertions passed');

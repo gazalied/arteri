@@ -33,8 +33,14 @@ export function matchShape(coords,orderedStopCoords,osm,{mode='bus',railTypes=['
  if(!['bus','rail'].includes(mode)||!Array.isArray(railTypes)||!Number.isFinite(radius)||radius<5||radius>60||!Array.isArray(coords)||coords.length<2||coords.length>maxSamples||!coords.every(coordsOK)||!Array.isArray(orderedStopCoords)||!orderedStopCoords.every(coordsOK)||!Array.isArray(osm?.elements))return raw('invalid-input');
  const [lon,lat]=coords[0], k=111195*Math.cos(lat*Math.PI/180), project=([x,y])=>[(x-lon)*k,(y-lat)*111195], unproject=([x,y])=>[x/k+lon,y/111195+lat];
  const S=coords.map(project), stops=orderedStopCoords.map(project), samples=[S[0]];
+ // Sub-metre stop dwell samples can briefly reverse heading without a vehicle turn.
+ // Suppress nearby interior vertices for matching only; retain the raw source and stop order.
+ const trace=[S[0]];
+ for(let i=1;i<S.length-1;i++)if(dist(trace.at(-1),S[i])>=2)trace.push(S[i]);
+ if(dist(trace.at(-1),S.at(-1))<2&&trace.length>1)trace.pop();
+ trace.push(S.at(-1));
  if(S.some((p,i)=>i&&dist(p,S[i-1])>maxGap))return raw('sparse-shape');
- for(let i=1;i<S.length;i++){const d=dist(S[i-1],S[i]);const n=Math.ceil(d/14);for(let j=1;j<=n;j++)samples.push(lerp(S[i-1],S[i],j/n));if(samples.length>maxSamples)return raw('shape-bound');}
+ for(let i=1;i<trace.length;i++){const d=dist(trace[i-1],trace[i]);const n=Math.ceil(d/14);for(let j=1;j<=n;j++)samples.push(lerp(trace[i-1],trace[i],j/n));if(samples.length>maxSamples)return raw('shape-bound');}
  if(samples.length<3||arcLength(samples)<22)return raw('short-shape');
  const adj=new Map(), E=[], xy=new Map(), cells=new Map(), step=64;
  const mark=(g,id)=>{const p=[g.lon,g.lat];if(!coordsOK(p))return null;const q=project(p), old=xy.get(id);if(old&&dist(old,q)>1)return null;xy.set(id,q);return q;};
