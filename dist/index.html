@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8faff">
-<title>Arteri · Alpha 0.0.16</title>
+<title>Arteri · Pre-Beta</title>
 <meta name="description" content="Open a GTFS feed and explore its geographic network and schematic transit diagram.">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -60,7 +60,7 @@ if (matchMedia('(max-width: 720px)').matches) {
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3zm3 0v6h10V3M7 21v-8h10v8"/></symbol>
 </svg>
 <header class="toolbar">
-  <div class="brand"><img src="./mark.svg" alt="" width="39" height="39"><div><div class="wordmark">Arteri<span class="brand-point">.</span></div><span class="product">TRANSIT MAP STUDIO</span></div><span class="version">ALPHA 0.0.16</span></div>
+  <div class="brand"><img src="./mark.svg" alt="" width="39" height="39"><div><div class="wordmark">Arteri<span class="brand-point">.</span></div><span class="product">TRANSIT MAP STUDIO</span></div><span class="version">PRE-BETA</span></div>
   <nav class="switch" aria-label="Map view">
     <button id="geoTab" type="button" data-mode="geo" aria-pressed="false"><svg><use href="#i-geo"/></svg><span>Geographic</span></button>
     <button id="diagramTab" type="button" data-mode="diagram" aria-pressed="true"><svg><use href="#i-diagram"/></svg><span>Schematic</span></button>
@@ -98,7 +98,6 @@ if (matchMedia('(max-width: 720px)').matches) {
       <button class="prebeta-search" id="mobileTopSearch" type="button" aria-label="Cari rute atau halte" aria-controls="networkPanel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Cari rute atau halte</span></button>
       <button class="icon-btn prebeta-settings" id="mobileSettings" type="button" aria-label="Pengaturan" aria-controls="fieldSheet"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
     </div>
-    <button type="button" class="field-icon prebeta-map-type" id="mobileMapType" aria-label="Jenis peta" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#i-layers"/></svg></button>
     <div class="prebeta-startup" id="mobileStartup" role="status" hidden><i aria-hidden="true"></i>Memuat peta…</div>
     <span class="prebeta-status" id="mobileStatus" role="status" hidden></span>
     <div class="maplayer schematic" id="schematicLayer"><canvas tabindex="0" id="schematic" aria-label="Interactive network diagram. Drag to move, scroll or pinch to zoom."></canvas></div>
@@ -152,17 +151,8 @@ if (matchMedia('(max-width: 720px)').matches) {
 <input type="file" id="draftInput" accept=".json" hidden>
 <input type="file" id="osmGraphInput" accept=".json,.pbf,application/json" hidden>
 <input type="file" id="osmAlignmentInput" accept=".json,application/json" hidden>
-<div hidden id="settingsActions">    <details class="export" id="exportMenu">
-      <summary class="btn">Export <svg><use href="#i-down"/></svg></summary>
-      <div class="menu">
-        <button id="saveSvg">Export current schematic SVG</button>
-        <button id="saveMap">Save compiled map</button>
-      </div>
-    </details></div>
-<dialog id="mobileMapTypeDialog" class="prebeta-map-dialog" aria-labelledby="mobileMapTypeHeading">
-  <div class="prebeta-map-type-head"><h2 id="mobileMapTypeHeading">Jenis peta</h2>
-    <button type="button" class="icon-btn" id="mobileMapTypeClose" aria-label="Tutup"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-  </div>
+<div hidden id="settingsActions"><section id="mobileMapTypePanel" class="prebeta-map-panel" aria-labelledby="mobileMapTypeHeading">
+  <h3 id="mobileMapTypeHeading">Jenis peta</h3>
   <div class="prebeta-map-type-grid" role="group" aria-label="Jenis peta">
     <button type="button" class="prebeta-map-choice" data-mobile-map-mode="geo" aria-pressed="true">
       <span class="prebeta-map-preview"><svg viewBox="0 0 100 100" aria-hidden="true">
@@ -195,14 +185,22 @@ if (matchMedia('(max-width: 720px)').matches) {
     </div>
   </div>
   <p class="prebeta-map-note" id="mobileMapTypeNote">Peta skematis tidak mengikuti skala geografis.</p>
-</dialog>
+</section>
+    <details class="export" id="exportMenu">
+      <summary class="btn">Export <svg><use href="#i-down"/></svg></summary>
+      <div class="menu">
+        <button id="saveSvg">Export current schematic SVG</button>
+        <button id="saveMap">Save compiled map</button>
+      </div>
+    </details></div>
+
 <dialog class="lens-view" id="lensView" aria-label="Nearby stop camera"><video id="lensVideo" autoplay muted playsinline></video><div class="lens-shade"></div><div class="lens-pins" id="lensPins"></div>
   <header class="lens-head"><span class="lens-brand"><svg aria-hidden="true"><use href="#i-lens"/></svg> Nearby stops</span><button type="button" class="field-icon" id="lensClose" aria-label="Close camera"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <footer class="lens-footer"><div id="lensSelected" class="lens-selected" hidden></div><b id="lensStatus" role="status"></b><small id="lensDetail"></small><button type="button" class="field-button" id="lensBack">Back to map</button></footer>
 </dialog>
 <dialog id="about">
   <form method="dialog"><button class="icon-btn dismiss" aria-label="Close"><svg><use href="#i-close"/></svg></button></form>
-  <div class="dialog-body"><img src="./mark.svg" width="42" height="42" alt=""><h2>Arteri <span>Alpha 0.0.16</span></h2>
+  <div class="dialog-body"><img src="./mark.svg" width="42" height="42" alt=""><h2>Arteri <span>Pre-Beta</span></h2>
     <p>Open a GTFS Schedule ZIP to compare the geographic routes with a schematic. Click any route or stop to inspect it.</p>
     <p>Compact groups services that share a corridor. Detailed separates boarding patterns and shows one-way stops as you zoom in. Both use the same diagram grid. Select a route to highlight one trip pattern. A stop can show nearby stops by straight-line distance, separately from transfers listed in the feed.</p>
     <p>MapLibre draws the geographic map. Streets and place names come from <a href="https://openfreemap.org/">OpenFreeMap</a> and OpenStreetMap. The demo is fictional. Dashed sections use stop order where GTFS shapes do not give a continuous path. A crossing does not indicate a transfer.</p>

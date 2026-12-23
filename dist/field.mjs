@@ -88,20 +88,21 @@ export function fieldTools(api){
     if(which!=='record')edit=null;
     if(which==='ride')rideHint=api.mobile?.()?api.selectedRoute():null;
     if(which!=='lens'){closeLens();setPurpose('lens',false);}
-    tool=which;toolState();info('');
+    const changed=tool!==which;tool=which;toolState();info('');
     $('fieldSheet').dataset.tool=which;
     $('settingsToggle').setAttribute('aria-pressed',String(which==='layers'));
     $('fieldSheet').hidden=tool==='map';$('fieldTapTip').hidden=!edit;
-    if(which!=='layers')$('settingsActions').append($('exportMenu'));
+    if(which!=='layers')$('settingsActions').append($('mobileMapTypePanel'),$('exportMenu'));
     if(tool==='map'){overlay();return;}
     api.closeMapPanels();
     const [icon,kicker,head]=title[which];$('fieldEmblem').replaceChildren(glyph(icon));$('fieldEyebrow').textContent=kicker;
-    $('fieldHeading').textContent=head;fold(false);
+    $('fieldHeading').textContent=which==='layers'&&api.mobile?.()?'Pengaturan':head;fold(false);
+    if(changed)$('fieldBody').scrollTop=0;
     render();overlay();
   }
   function render(){
     if(tool==='map')return;
-    const body=$('fieldBody'),y=body.scrollTop,items=tool==='ride'?rideView():tool==='record'?recordView():tool==='lens'?lensView():layerView();
+    const body=$('fieldBody'),y=body.scrollTop,items=tool==='layers'?layerView():tool==='ride'?rideView():tool==='record'?recordView():lensView();
     const open=new Set([...body.querySelectorAll('[data-settings-section][open]')].map(n=>n.dataset.settingsSection));
     body.replaceChildren(...items);
     for(const n of body.querySelectorAll('[data-settings-section]'))n.open=open.has(n.dataset.settingsSection);
@@ -596,7 +597,7 @@ export function fieldTools(api){
       summary.append(el('strong','',first?.label||'Belum ada data'),el('small','',first
         ?first.demo?'Jaringan contoh':live.length>1?live.length+' layer aktif':first.feed.counts.routes+' rute · '+first.feed.counts.stops.toLocaleString('id-ID')+' halte'
         :'Buka ZIP untuk menampilkan rute.'));
-      const items=[appearance,summary];
+      const items=[$('mobileMapTypePanel'),appearance,summary];
       if(!first||first.demo)items.push(row(btn('Buka GTFS',()=>$('baseInput').click(),{icon:'upload',primary:true,css:'wide',disabled:api.importing()})));
       if(api.importing())items.push(el('div','field-meta','Membaca GTFS…'));
       const osmInfo=el('div','field-meta',api.osmStatus?.()||'');osmInfo.id='osmMatchStatus';
@@ -610,6 +611,7 @@ export function fieldTools(api){
       }else $('settingsActions').append($('exportMenu'));
       updateSettings();return [...items,feed,advanced];
     }
+    $('settingsActions').append($('mobileMapTypePanel'));
     if(layers.length)out.push(list);
     else out.push(card('layers','No feeds loaded','Add a GTFS ZIP to see routes and stops here.'));
     if(api.importing())out.push(el('div','field-meta','Reading GTFS…'));

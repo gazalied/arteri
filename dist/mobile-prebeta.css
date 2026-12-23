@@ -92,7 +92,7 @@ body.mobile-prebeta{--prebeta-left:max(12px,env(safe-area-inset-left));--prebeta
 .mobile-prebeta :is(#inspector,#fieldSheet)[data-prebeta-snap=expanded]{--prebeta-sheet-h:78dvh}
 .mobile-prebeta :is(#inspector,#fieldSheet)[data-prebeta-snap=peek]{--prebeta-sheet-h:87px}
 .mobile-prebeta :is(#inspector,#fieldSheet)[data-prebeta-dragging]{transition:none}
-.mobile-prebeta #fieldSheet[data-tool=layers][data-prebeta-snap=normal]{--prebeta-sheet-h:39dvh}
+.mobile-prebeta #fieldSheet[data-tool=layers][data-prebeta-snap=normal]{--prebeta-sheet-h:49dvh}
 .mobile-prebeta #fieldSheet .field-grip{height:29px;min-height:29px;place-items:center}
 .mobile-prebeta #fieldSheet .field-grip i{opacity:.48}
 .mobile-prebeta #fieldSheet .field-title{flex:1}
@@ -117,13 +117,11 @@ body.mobile-prebeta{--prebeta-left:max(12px,env(safe-area-inset-left));--prebeta
 .mobile-prebeta .prebeta-route-mode{font-weight:700;color:var(--ink);border-right:1px solid var(--line);padding-right:7px}
 
 /* Before the module has loaded, paint the mobile shell, never the Alpha UI. */
-.mobile-prebeta:not(.mobile-ready) :is(.prebeta-top,.prebeta-map-type,.prebeta-startup)[hidden]{display:flex!important}
+.mobile-prebeta:not(.mobile-ready) :is(.prebeta-top,.prebeta-startup)[hidden]{display:flex!important}
 .mobile-prebeta:not(.mobile-ready) .prebeta-home[hidden]{display:grid!important}
 .mobile-prebeta:not(.mobile-ready) :is(.map-top,#schematicLayer,#diagramKey,#emptyMap,#fieldLocate,#northUp){display:none!important}
-.mobile-prebeta:not(.mobile-ready) :is(.prebeta-top,.prebeta-map-type,#fieldDock){pointer-events:none}
-.mobile-prebeta .prebeta-map-type{position:absolute;z-index:8;top:calc(env(safe-area-inset-top) + 72px);right:var(--prebeta-right);width:44px;height:44px;border-radius:50%;box-shadow:var(--shadow);align-items:center;justify-content:center}
-.mobile-prebeta .prebeta-map-type[aria-pressed=true]{background:var(--active);color:var(--accent)}
-.mobile-prebeta #northUp{top:calc(env(safe-area-inset-top) + 124px);right:var(--prebeta-right);border-radius:50%}
+.mobile-prebeta:not(.mobile-ready) :is(.prebeta-top,#fieldDock){pointer-events:none}
+.mobile-prebeta #northUp{top:calc(env(safe-area-inset-top) + 72px);right:var(--prebeta-right);border-radius:50%}
 .mobile-prebeta .map-top{right:calc(var(--prebeta-right) + 52px)}
 .mobile-prebeta #diagramKey{bottom:calc(var(--prebeta-dock-room) + 12px);max-width:calc(100% - 24px);flex-wrap:wrap}
 .mobile-prebeta .prebeta-status{top:calc(env(safe-area-inset-top) + 64px);left:var(--prebeta-left);right:calc(var(--prebeta-right) + 52px);max-width:none;width:auto;text-align:left}
@@ -132,21 +130,19 @@ body.mobile-prebeta{--prebeta-left:max(12px,env(safe-area-inset-left));--prebeta
 @keyframes prebeta-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.mobile-prebeta .prebeta-startup i{animation:none}}
 .mobile-prebeta:has(#mobileStartup:not([hidden])) #emptyMap{display:none}
-.mobile-prebeta .prebeta-map-dialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:calc(100dvh - env(safe-area-inset-top));overflow:auto;border:0;border-radius:22px 22px 0 0;padding:20px max(20px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:var(--panel);color:var(--ink)}
-.mobile-prebeta .prebeta-map-dialog::backdrop{background:#0008}
-.mobile-prebeta .prebeta-map-type-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:23px}
-.mobile-prebeta .prebeta-map-type-head h2{font-size:1.35rem;margin:0}
-.mobile-prebeta .prebeta-map-type-head button{width:44px;height:44px;border:0;background:transparent;box-shadow:none}
-.mobile-prebeta .prebeta-map-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.mobile-prebeta .prebeta-map-choice{display:flex;flex-direction:column;align-items:center;gap:10px;padding:3px 0 8px;font:inherit;font-size:1rem;color:var(--ink);min-width:0}
-.mobile-prebeta .prebeta-map-preview{display:block;width:86px;height:86px;max-width:100%;border-radius:19px;padding:4px;border:2px solid transparent}
+.mobile-prebeta .prebeta-map-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mobile-prebeta .prebeta-map-choice{display:flex;flex-direction:column;align-items:center;gap:4px;padding:3px 0 8px;font:inherit;font-size:1rem;color:var(--ink);min-width:0}
+.mobile-prebeta .prebeta-map-preview{display:block;width:68px;height:68px;max-width:100%;border-radius:19px;padding:4px;border:2px solid transparent}
 .mobile-prebeta .prebeta-map-preview svg{display:block;width:100%;height:100%;border-radius:13px}
 .mobile-prebeta .prebeta-map-choice[aria-pressed=true] .prebeta-map-preview{border-color:var(--accent)}
 .mobile-prebeta .prebeta-map-choice[aria-pressed=true]{color:var(--accent);font-weight:700}
-.mobile-prebeta .prebeta-map-note{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:.87rem;color:var(--muted)}
+.mobile-prebeta .prebeta-map-note{margin:4px 0 10px;padding-top:6px;font-size:.87rem;color:var(--muted)}
 
 .mobile-prebeta #diagramTools,.mobile-prebeta #rendererControl,.mobile-prebeta #rendererStatus{display:none!important}
 .mobile-prebeta .prebeta-map-details{padding-top:16px;margin-top:10px;border-top:1px solid var(--line)}
 .mobile-prebeta .prebeta-map-details h3{font-size:1rem;margin:0 0 10px}
 .mobile-prebeta .prebeta-map-details .diagram-switch button{min-height:44px}
 .mobile-prebeta .prebeta-map-details .diagram-tools{gap:8px}
+
+.mobile-prebeta .prebeta-map-panel{border-bottom:1px solid var(--line);padding:0 0 10px;margin:0 0 10px}
+.mobile-prebeta .prebeta-map-panel>h3{font-size:1rem;margin:0 0 6px}

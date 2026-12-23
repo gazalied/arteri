@@ -194,6 +194,7 @@ function acceptView(view,transfer){
   const anchor=selectAnchor(transfer.stop,view);
   if(!view.setView(transfer,anchor))return false;
   if(viewTransfer===transfer)viewTransfer=null;
+  if(transfer.silent)return true;
   const when=selectAnchor(transfer.stop||state.geoStop,view);
   const point=view===geo?view.toScreen(when?.xy):view.toScreen(view.stopPosition(when?.index));
   revealMatch(point,Boolean(when));
@@ -239,7 +240,6 @@ async function showMode(mode){
 function syncMobileMapType(){
   const selected=mobile?mobileRequestedMode:state.mode;
   for(const b of document.querySelectorAll('[data-mobile-map-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mobileMapMode===selected));
-  $('mobileMapType').setAttribute('aria-pressed',String(selected==='diagram'));
   $('mobileSchematicDetails').hidden=selected!=='diagram';
   $('mobileMapTypeNote').textContent=mobile&&mobileRequestedMode==='diagram'&&state.busy?'Peta skematis sedang disiapkan. Peta geografis tetap tersedia.':'Peta skematis bersifat eksperimental dan tidak mengikuti skala geografis.';
 }
@@ -267,7 +267,7 @@ function workerForJob(){
       const {name,percent,done,total}=data.stage;
       phase(name+(total?' · '+number(done)+' / '+number(total):'') ,'busy',percent);
     }
-    if(data.type==='preview'&&!state.layout){
+    if(data.type==='preview'&&!state.layout&&!viewTransfer?.silent){
       diagram.setLayout(data.layout,diagramOptions(),state.preview===true);state.preview=true;resultState();
     }
     if(data.type==='feed'){
@@ -304,25 +304,25 @@ async function persistLayers(){
   layerWrites=save;
   try{await save;}catch{phase('Layers opened for this session. Device storage is unavailable.','error');}
 }
-function applyLayers(){
+function applyLayers({preserveCamera=false}={}){
   const feed=combineNetworks(layers);
   if(!feed)throw Error('Keep at least one layer enabled.');
   if(mobile){
     if(state.busy){++state.id;worker?.terminate();worker=null;}
     state.busy=false;state.workerHasFeed=false;
-    loadFeed(feed,layers.length===1&&layers[0].demo);
+    loadFeed(feed,layers.length===1&&layers[0].demo,{preserveCamera});
     phase('Peta siap · '+number(feed.counts.routes)+' rute','ready');
-    if(mobileRequestedMode==='diagram'){if(state.mode==='diagram')void showMode('geo');void selectMobileMapType('diagram');}
+    if(mobileRequestedMode==='diagram'){if(state.mode==='diagram'&&!preserveCamera)void showMode('geo');void selectMobileMapType('diagram');}
     return;
   }
   const id=start('relayout');
-  loadFeed(feed,layers.length===1&&layers[0].demo);
+  loadFeed(feed,layers.length===1&&layers[0].demo,{preserveCamera});
   workerForJob().postMessage({type:'model',id,model:state.feed,renderer:requestedRenderer});
   state.workerHasFeed=true;
 }
-async function updateLayers(next,persist=true){
+async function updateLayers(next,persist=true,options={}){
   if(!next.some(l=>l.enabled!==false&&l.feed))throw Error('Keep at least one layer enabled.');
-  layers=next;applyLayers();
+  layers=next;applyLayers(options);
   if(persist)await persistLayers();
 }
 async function parseLayer(file){
@@ -399,9 +399,13 @@ function validSave(project){
     (l.overview==null||(l.stable===true&&Array.isArray(l.overview.routes)&&l.overview.routes.every(r=>typeof r==='string'))||Array.isArray(l.overview.bounds)&&l.overview.bounds.length===4&&l.overview.bounds.every(Number.isFinite)&&Array.isArray(l.overview.routes)&&Array.isArray(l.overview.corridors)&&l.overview.corridors.every(c=>Array.isArray(c?.routes)&&Array.isArray(c.points)&&c.points.length>=2&&c.points.every(pt))&&Array.isArray(l.overview.stops)&&l.overview.stops.every(n=>Number.isInteger(n?.id)&&l.stops[n.id]&&pt(n.pos)&&Array.isArray(n.routes)&&Array.isArray(n.stopIds)&&typeof n.name==='string'))&&
     (project.hidden==null||Array.isArray(project.hidden))&&(project.layoutRoutes==null||Array.isArray(project.layoutRoutes));
 }
-function loadFeed(feed,example){
+function loadFeed(feed,example,{preserveCamera=false}={}){
+  // A visibility-only change must not fit the geographic extent or change the schematic's ground scale.
+  const keep=preserveCamera&&!!state.feed;
+  const schematicView=keep&&state.mode==='diagram'?(viewTransfer?.feed===state.feed?viewTransfer:diagram.getView()):null;
+  const fallbackView=keep&&state.fallback?drawFallback.getView():null;
   if(feed.routes.some(r=>r.sourceColor&&r.diagramColor!==r.sourceColor))feed={...feed,routes:feed.routes.map(r=>({...r,diagramColor:r.sourceColor||r.diagramColor||r.color}))};
-  viewTransfer=null;clearFlash();
+  viewTransfer=schematicView?{...schematicView,feed,silent:true}:null;clearFlash();
   state.feed=feed;state.example=!!example;state.layout=null;state.preview=false;state.full=null;state.sceneDetail=null;state.layoutRoutes=null;state.rendererFallback=false;state.nodeForStop.clear();state.hidden=new Set();
   state.routes=new Map(feed.routes.map(r=>[r.id,r]));state.stops=new Map(feed.stops.map(s=>[s.id,s]));state.patterns=new Map();
   state.nearby=nearbyStopIndex(feed.stops);state.places=stationIndex(feed);lastSelection=null;
@@ -417,7 +421,7 @@ function loadFeed(feed,example){
   $('networkTitle').textContent=feed.name;
   $('sourceCounts').textContent=number(feed.counts.routes)+' routes · '+number(feed.counts.stops)+' served stops';
   $('sourceFile').textContent=example?'Fictional demo network':feed.file;
-  diagram.setLayout(null,diagramOptions());if(state.fallback)buildFallback();if(geo?.map)geo.setFeed(feed,geoOptions());
+  diagram.setLayout(null,diagramOptions());if(state.fallback){buildFallback();if(fallbackView)drawFallback.setView(fallbackView);}if(geo?.map)geo.setFeed(feed,geoOptions(),!keep);
   renderList();renderInspector();resultState();field?.refresh();
 }
 function setLayout(layout,selection){
@@ -983,7 +987,7 @@ $('about').addEventListener('click',e=>{if(e.target===$('about'))$('about').clos
 for(const view of document.querySelectorAll('.maplayer'))for(const event of ['pointerdown','wheel','keydown'])view.addEventListener(event,clearFlash,{passive:true});
 $('northUp').onclick=()=>geo?.map?.easeTo({bearing:0,pitch:0,duration:220});
 $('settingsToggle').onclick=()=>field?.toggleSettings();
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('about').open||$('mobileMapTypeDialog').open)return;if(state.selection)pick(null);field?.close();togglePanel(false);$('exportMenu').open=false;});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('about').open)return;if(state.selection)pick(null);field?.close();togglePanel(false);$('exportMenu').open=false;});
 if(document.fonts)Promise.allSettled([400,700].map(weight=>document.fonts.load(weight+' 16px "PT Sans"')))
   .then(()=>{diagram.draw();drawFallback.draw();});
 const fieldView=()=>state.fallback?drawFallback:geo;
@@ -1004,8 +1008,8 @@ field=fieldTools({
     field?.overlay();
   },
   labels:()=>state.labels,toggleLabels:()=>$('labelsToggle').click(),color:colors,canExport:()=>!!state.layout, pickStop:id=>pick({type:'geoStop',id},true),layers:()=>layers,importing:()=>reading,loadDemo:demo,
-  toggleLayer:id=>updateLayers(layers.map(l=>l.id===id?{...l,enabled:l.enabled===false}:l)),
-  removeLayer:id=>updateLayers(layers.filter(l=>l.id!==id)),restoreLayer:l=>updateLayers([...layers.filter(q=>q.id!==l.id),l]),
+  toggleLayer:id=>updateLayers(layers.map(l=>l.id===id?{...l,enabled:l.enabled===false}:l),true,{preserveCamera:true}),
+  removeLayer:id=>updateLayers(layers.filter(l=>l.id!==id),true,{preserveCamera:true}),restoreLayer:l=>updateLayers([...layers.filter(q=>q.id!==l.id),l],true,{preserveCamera:true}),
   addDraftLayer:(draft,feed)=>{const id='draft-'+draft.id;return updateLayers([...layers.filter(l=>l.id!==id),{id,draftId:draft.id,feed,label:draft.name||feed.name,enabled:true}]);}
 });
 drawFallback.events.move=()=>field?.overlay();
@@ -1014,23 +1018,17 @@ drawFallback.events.tap=(x,y)=>{
   const {cam,layout}=drawFallback;if(!cam||!layout?.reference)return false;
   return field.tap(geographicPoint([(x-cam.x)/cam.k,(y-cam.y)/cam.k],layout.reference));
 };
-const alphaPageTitle=document.title;
 function applyMobile(){
   document.body.classList.toggle('mobile-prebeta',mobile);
-  document.title=mobile?'Arteri · Pre-Beta':alphaPageTitle;
+  document.title='Arteri · Pre-Beta';
   if(mobile&&!sheet)sheet=installMobileSheet($('inspector'));
   if(!mobile){sheet?.destroy?.();sheet=null;$('mobileStatus').hidden=true;}
-  document.querySelector('.prebeta-top').hidden=!mobile;$('mobileMapType').hidden=!mobile;$('mobileStartup').hidden=!mobile||!mobileStarting;
-  if(!mobile&&$('mobileMapTypeDialog').open)$('mobileMapTypeDialog').close();
+  document.querySelector('.prebeta-top').hidden=!mobile;$('mobileStartup').hidden=!mobile||!mobileStarting;
   $('mobileHome').hidden=!mobile;$('mobileFieldClose').hidden=!mobile;
   $('mobileSettings').setAttribute('aria-pressed',String($('settingsToggle').getAttribute('aria-pressed')==='true'));
 }
 applyMobile();
-const mapTypeDialog=$('mobileMapTypeDialog');
-$('mobileMapType').onclick=()=>{togglePanel(false);if(field?.active())field.close();syncMobileMapType();mapTypeDialog.showModal();};
-$('mobileMapTypeClose').onclick=()=>mapTypeDialog.close();
-mapTypeDialog.addEventListener('click',e=>{if(e.target===mapTypeDialog){const r=mapTypeDialog.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)mapTypeDialog.close();}});
-for(const b of document.querySelectorAll('[data-mobile-map-mode]'))b.onclick=()=>{mapTypeDialog.close();void selectMobileMapType(b.dataset.mobileMapMode);};
+for(const b of document.querySelectorAll('[data-mobile-map-mode]'))b.onclick=()=>{void selectMobileMapType(b.dataset.mobileMapMode);};
 $('mobileTopSearch').onclick=()=>{
   if($('networkPanel').classList.contains('open')){togglePanel(false);return;}
   field?.close();state.list='mixed';
@@ -1038,7 +1036,7 @@ $('mobileTopSearch').onclick=()=>{
   for(const b of document.querySelectorAll('[data-list]'))b.setAttribute('aria-pressed','false');
   togglePanel(true);renderList();$('search').focus({preventScroll:true});
 };
-$('mobileSettings').onclick=()=>{togglePanel(false);$('settingsToggle').click();};
+$('mobileSettings').onclick=e=>{e.stopPropagation();togglePanel(false);field?.open('layers');syncMobileMapType();};
 $('mobileHome').onclick=()=>{field?.close();pick(null);togglePanel(false);};
 new MutationObserver(()=>$('mobileSettings').setAttribute('aria-pressed',$('settingsToggle').getAttribute('aria-pressed')||'false'))
   .observe($('settingsToggle'),{attributes:true,attributeFilter:['aria-pressed']});
@@ -1048,7 +1046,7 @@ phone.addEventListener('change',e=>{
     if(state.list==='mixed')$('routesTab').click();
     if(state.feed&&!state.layout&&!state.busy)buildSchematic('relayout',null);
   }
-  void showMode(mobile?'geo':'diagram');renderInspector();geo?.options(geoOptions());
+  void showMode(mobile?'geo':'diagram');renderInspector();field?.refresh();geo?.options(geoOptions());
 });
 if(mobile)void showMode('geo');
 document.body.classList.add('mobile-ready');

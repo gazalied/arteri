@@ -1,6 +1,11 @@
 # ARTERI — Changelog
 
-Dates refer to verified development/release milestones. Mobile Pre-Beta is the current geographic-first phone experience; the desktop Alpha version number remains 0.0.16.
+Dates refer to verified development/release milestones. Pre-Beta is the public release on mobile and desktop; the established desktop Alpha 0.0.16 layout and compiler are retained.
+
+## 2026-12-23 — Unified Pre-Beta settings
+
+- Both devices display Pre-Beta, with the established desktop layout retained. On phones, geographic and schematic controls live in the single Settings sheet.
+- GTFS layer visibility changes preserve map camera, including during schematic recompilation.
 
 ## 2026-12-22 — Mobile map type and startup
 

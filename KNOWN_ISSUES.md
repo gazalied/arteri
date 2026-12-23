@@ -1,6 +1,6 @@
 # ARTERI — Known issues
 
-Current phone Pre-Beta / desktop Alpha 0.0.16, as of 22 December 2026.
+Current Pre-Beta (phone and desktop), as of 22 December 2026.
 
 ## Geography and mobile UI
 

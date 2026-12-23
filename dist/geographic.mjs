@@ -58,7 +58,8 @@ export class GeographicView {
     }
   }
   setFeed(feed,opt,fit=true){
-    if(feed!==this.feed){this.feed=feed;this.places=opt.places;this.autoAlign=opt.autoAlign;this.needsFit=true;this.features();}
+    if(!fit)this.needsFit=false;
+    if(feed!==this.feed){this.feed=feed;this.places=opt.places;this.autoAlign=opt.autoAlign;this.needsFit=fit;this.features();}
     this.options(opt);
     if(fit&&this.needsFit)this.fit();
   }

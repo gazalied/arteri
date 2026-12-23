@@ -30,6 +30,7 @@ jobs:
           node tests/local-style.mjs
           node tests/viewport.mjs
           node tests/field.mjs
+          node tests/prebeta-settings.mjs
           test -s dist/index.html
           test -s dist/demo.zip
           cp LICENSE dist/LICENSE

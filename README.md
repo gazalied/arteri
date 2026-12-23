@@ -1,6 +1,6 @@
 # ARTERI
 
-**Transit map studio · Mobile Pre-Beta / Desktop Alpha 0.0.16**
+**Transit map studio · Pre-Beta (mobile and desktop)**
 
 ARTERI turns a local GTFS Schedule feed into an interactive public-transport map. Its aim is to make routes, stops, directions, and service variations understandable across different operators and cities, while preserving the source network.
 
@@ -10,7 +10,7 @@ ARTERI turns a local GTFS Schedule feed into an interactive public-transport map
 
 | Phone (up to 720 CSS px) | Desktop |
 | --- | --- |
-| Map-first geographic view, map-type picker, search, draggable route and stop panels, Settings | Geographic and schematic views; Classic schematic is the default |
+| Map-first geographic view, map type in Settings, search, draggable route and stop panels, Settings | Geographic and schematic views; Classic schematic is the default |
 | Filter the map by a selected route, pattern or served stop | Classic and experimental Bundle v2 renderers, Compact/Detailed, SVG export |
 | Automatic mode-aware OSM alignment where a graph is available | Original GTFS geographic geometry, without phone-only alignment |
 | Home, Ride, Camera and Record | Existing Alpha controls and field tools |

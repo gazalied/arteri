@@ -1,6 +1,6 @@
 # ARTERI — Product status
 
-**As of 22 December 2026** · **Phone: Pre-Beta** · **Desktop: Alpha 0.0.16**
+**As of 22 December 2026** · **Pre-Beta · Phone and desktop**
 
 [Live app](https://gazalied.github.io/arteri/) · [Previous geographic-alignment release](https://github.com/gazalied/arteri/commit/f0cc16e8f878dc99e0991a6aa191cc7722c86106) · [Alignment release workflow](https://github.com/gazalied/arteri/actions/runs/50987424591)
 
