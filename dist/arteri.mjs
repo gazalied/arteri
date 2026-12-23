@@ -1,9 +1,9 @@
-import {fieldTools} from './field.mjs';
+import {fieldTools} from './field.mjs?v=prebeta-20261223';
 import {combineNetworks,restoreLocal,saveLocal} from './field-data.mjs';
 import {ENGINE,MAX_ZIP,routeColor} from './feed.mjs';
 import {diagramPoint,geographicPoint,metersPerPixel,onScreen,validReference} from './viewport.mjs';
 import {DiagramView} from './diagram.mjs';
-import {GeographicView} from './geographic.mjs';
+import {GeographicView} from './geographic.mjs?v=prebeta-20261223';
 import {patternSegments,stopService,stopServiceSegments} from './pattern-paths.mjs';
 import {nearbyStopIndex} from './nearby.mjs';
 
